@@ -36,3 +36,9 @@ Os testes conferem a tabela oficial da Caixa (6 dezenas: 1 em 50.063.860 / 154.5
 - Popularidade com dados reais (ganhadores de quadra × total apostado por concurso).
 - Teste qui-quadrado no histórico, com gráfico.
 - Modo bolão: jogos que não repetem quadras entre si.
+
+## Licença
+
+Todos os direitos reservados (ver `LICENSE`). O código está público para estudo e consulta.
+
+Projeto educacional, sem ligação com a Caixa Econômica Federal. Os resultados vêm da API pública dos concursos.
