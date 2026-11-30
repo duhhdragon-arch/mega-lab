@@ -6,6 +6,7 @@ App Flutter que gera jogos da Mega-Sena com **aleatoriedade criptográfica**, ev
 
 | Aba | O que faz |
 |---|---|
+| **Conferir** | Confere seus jogos da **Mega-Sena, Quina e Lotofácil** no resultado oficial (API da Caixa): volante com números grandes, setas para andar entre concursos (teimosinha), prêmio aproximado por faixa (inclusive apostas com mais dezenas), leitura do resultado em voz e leitura do comprovante pela câmera (ML Kit, no próprio celular; a foto é apagada logo depois). Opção "Letra grande" no menu. Quadro "Cuidado com golpes". |
 | **Gerar** | Sorteia de 6 a 15 dezenas com `Random.secure()` + Fisher-Yates sem viés. O filtro opcional descarta jogos com padrões populares e mostra um índice de popularidade de 0 a 100. Guarda os últimos 20 jogos. |
 | **Simular** | Baixa os resultados oficiais da API da Caixa (cache local incremental, lotes paralelos, retry) e mostra quanto você teria gastado e ganhado nos últimos 100, 200, 1.000 ou todos os concursos. Trata apostas de 7+ dezenas (sena com 7 = 1 sena + 6 quinas). |
 | **Chances** | Tabela exata de 6 a 20 dezenas (preço, sena, quina e quadra "1 em X") e horizonte de 1 a 60 anos jogando. |

@@ -5,13 +5,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Chaves que o app grava no aparelho (SharedPreferences).
 const chaveHistorico = 'historico_v1';
 const chaveCacheConcursos = 'cache_concursos_v1';
+const chaveMeusJogos = 'meus_jogos_v1';
+const chaveLetraGrande = 'letra_grande_v1';
 
 /// Resumo do que está guardado, para mostrar antes de apagar.
 class DadosLocais {
   final int jogos;
   final int concursos;
-  const DadosLocais(this.jogos, this.concursos);
-  bool get vazio => jogos == 0 && concursos == 0;
+  final int conferir;
+  const DadosLocais(this.jogos, this.concursos, [this.conferir = 0]);
+  bool get vazio => jogos == 0 && concursos == 0 && conferir == 0;
 }
 
 int _tamanhoLista(String? raw) {
@@ -24,11 +27,23 @@ int _tamanhoLista(String? raw) {
   }
 }
 
+int _jogosGuardados(String? raw) {
+  if (raw == null) return 0;
+  try {
+    final v = jsonDecode(raw);
+    if (v is! Map) return 0;
+    return v.values.fold<int>(0, (s, l) => s + (l is List ? l.length : 0));
+  } catch (_) {
+    return 0;
+  }
+}
+
 Future<DadosLocais> lerDadosLocais() async {
   final prefs = await SharedPreferences.getInstance();
   return DadosLocais(
     _tamanhoLista(prefs.getString(chaveHistorico)),
     _tamanhoLista(prefs.getString(chaveCacheConcursos)),
+    _jogosGuardados(prefs.getString(chaveMeusJogos)),
   );
 }
 

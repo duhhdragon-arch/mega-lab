@@ -1,0 +1,548 @@
+import 'package:flutter/material.dart';
+
+import '../core/loterias.dart';
+import '../core/meus_jogos.dart';
+import 'bolas.dart';
+import 'formato.dart';
+import 'ler_bilhete.dart';
+import 'volante.dart';
+import 'voz.dart';
+
+class ConferirTab extends StatefulWidget {
+  final LoteriasApi? api; // para os testes
+  const ConferirTab({super.key, this.api});
+  @override
+  State<ConferirTab> createState() => _ConferirTabState();
+}
+
+class _ConferirTabState extends State<ConferirTab> {
+  late final LoteriasApi _api = widget.api ?? LoteriasApi();
+  final _voz = Voz();
+  Loteria _l = megaSena;
+  MeusJogos? _meus;
+  Resultado? _res;
+  final _ultimo = <String, int>{}; // número do último concurso de cada loteria
+  bool _carregando = false;
+  bool _falando = false;
+  String? _erro;
+  int _pedido = 0; // descarta resposta atrasada de uma busca antiga
+
+  @override
+  void initState() {
+    super.initState();
+    MeusJogos.carregar().then((m) {
+      if (mounted) setState(() => _meus = m);
+    });
+    _buscar();
+    _voz.aoTerminar = () {
+      if (mounted) setState(() => _falando = false);
+    };
+  }
+
+  @override
+  void dispose() {
+    _voz.parar();
+    _voz.dispose();
+    super.dispose();
+  }
+
+  Future<void> _buscar([int? concurso]) async {
+    final meu = ++_pedido;
+    setState(() {
+      _carregando = true;
+      _erro = null;
+    });
+    try {
+      final r = await _api.resultado(_l, concurso);
+      if (!mounted || meu != _pedido) return;
+      setState(() {
+        _res = r;
+        if (concurso == null || r.numero > (_ultimo[_l.id] ?? 0)) {
+          _ultimo[_l.id] = r.numero;
+        }
+      });
+    } catch (e) {
+      if (!mounted || meu != _pedido) return;
+      setState(() => _erro = '$e'.replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted && meu == _pedido) setState(() => _carregando = false);
+    }
+  }
+
+  void _trocarLoteria(Loteria l) {
+    _voz.parar();
+    setState(() {
+      _l = l;
+      _res = null;
+      _falando = false;
+    });
+    _buscar();
+  }
+
+  Future<void> _escolherConcurso() async {
+    final campo = TextEditingController();
+    final n = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Qual concurso?'),
+        content: TextField(
+          controller: campo,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          style: Theme.of(ctx).textTheme.headlineSmall,
+          decoration: const InputDecoration(
+            hintText: 'Número que está no bilhete',
+          ),
+          onSubmitted: (s) => Navigator.pop(ctx, int.tryParse(s.trim())),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.pop(ctx, int.tryParse(campo.text.trim())),
+            child: const Text('Ver'),
+          ),
+        ],
+      ),
+    );
+    campo.dispose();
+    if (n != null && n > 0) _buscar(n);
+  }
+
+  Future<void> _marcar() async {
+    final j = await abrirVolante(context, _l);
+    if (j == null || _meus == null) return;
+    await _meus!.adicionar(_l, [j]);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _camera() async {
+    BilheteConfirmado? b;
+    try {
+      b = await lerBilheteComCamera(context, _l);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Não consegui ler a foto ($e)')));
+      }
+      return;
+    }
+    if (b == null || _meus == null || !mounted) return;
+    await _meus!.adicionar(b.loteria, b.jogos);
+    if (!mounted) return;
+    if (b.loteria != _l) {
+      setState(() => _l = b!.loteria);
+    }
+    _buscar(b.concurso);
+  }
+
+  Future<void> _editar(int i, List<int> jogo) async {
+    final j = await abrirVolante(context, _l, inicial: jogo);
+    if (j == null || _meus == null) return;
+    await _meus!.trocar(_l, i, j);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _remover(int i) async {
+    await _meus?.remover(_l, i);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _removerTodos() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Tirar todos os jogos da ${_l.nome}?'),
+        content: const Text(
+          'Os jogos guardados no app somem. '
+          'O bilhete de papel continua valendo, claro.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Tirar'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      await _meus?.limpar(_l);
+      if (mounted) setState(() {});
+    }
+  }
+
+  String _textoParaFalar(Resultado r, List<Conferencia> cs) {
+    final b = StringBuffer(
+      '${_l.nome}, concurso ${r.numero}. Números sorteados: '
+      '${r.dezenas.join(', ')}. ',
+    );
+    for (var i = 0; i < cs.length; i++) {
+      b.write('Jogo ${i + 1}: ${frase(_l, cs[i])} ');
+    }
+    if (cs.any((c) => c.ganhou)) {
+      b.write('Leve o bilhete numa lotérica para receber.');
+    }
+    return b.toString();
+  }
+
+  Future<void> _falar(String texto) async {
+    if (_falando) {
+      await _voz.parar();
+      if (mounted) setState(() => _falando = false);
+      return;
+    }
+    setState(() => _falando = true);
+    final ok = await _voz.falar(texto);
+    if (!ok && mounted) {
+      setState(() => _falando = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Não consegui ler em voz. Confira se o celular '
+            'tem a voz em português instalada.',
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final r = _res;
+    final jogos = _meus?.de(_l) ?? const <List<int>>[];
+    final confs = r == null || r.loteria != _l
+        ? const <Conferencia>[]
+        : [for (final j in jogos) conferir(r, j)];
+    final premiados = confs.where((c) => c.ganhou).length;
+    final ultimo = _ultimo[_l.id];
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        SegmentedButton<Loteria>(
+          segments: [
+            for (final l in loterias)
+              ButtonSegment(value: l, label: Text(l.nome)),
+          ],
+          selected: {_l},
+          showSelectedIcon: false,
+          onSelectionChanged: (s) => _trocarLoteria(s.first),
+        ),
+        const SizedBox(height: 16),
+
+        // Resultado do concurso
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Concurso anterior',
+                      iconSize: 32,
+                      onPressed: r == null || _carregando || r.numero <= 1
+                          ? null
+                          : () => _buscar(r.numero - 1),
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    Expanded(
+                      child: InkWell(
+                        onTap: _escolherConcurso,
+                        borderRadius: BorderRadius.circular(8),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Column(
+                            children: [
+                              Text(
+                                r == null ? 'Concurso' : 'Concurso ${r.numero}',
+                                style: tt.titleLarge,
+                                textAlign: TextAlign.center,
+                              ),
+                              Text(
+                                r == null
+                                    ? 'toque para escolher'
+                                    : '${r.data}${r.numero == ultimo ? ' · o mais recente' : ''}',
+                                style: tt.bodyMedium,
+                                textAlign: TextAlign.center,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Próximo concurso',
+                      iconSize: 32,
+                      onPressed: r == null || _carregando || r.numero == ultimo
+                          ? null
+                          : () => _buscar(r.numero + 1),
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (_carregando)
+                  const Padding(
+                    padding: EdgeInsets.all(12),
+                    child: CircularProgressIndicator(),
+                  )
+                else if (_erro != null)
+                  Column(
+                    children: [
+                      Text(
+                        _erro!,
+                        style: tt.bodyLarge?.copyWith(color: cs.error),
+                        textAlign: TextAlign.center,
+                      ),
+                      TextButton(
+                        onPressed: () => _buscar(),
+                        child: const Text('Tentar de novo'),
+                      ),
+                    ],
+                  )
+                else if (r != null) ...[
+                  Bolas(r.dezenas, tamanho: _l.sorteadas > 6 ? 36 : 44),
+                  if (r.acumulou) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Acumulou: ninguém acertou a faixa principal.',
+                      style: tt.bodyMedium,
+                    ),
+                  ],
+                ],
+                if (ultimo != null && r != null && r.numero != ultimo)
+                  TextButton(
+                    onPressed: () => _buscar(),
+                    child: const Text('Voltar para o mais recente'),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Ações
+        FilledButton.icon(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+          onPressed: _meus == null ? null : _marcar,
+          icon: const Icon(Icons.edit),
+          label: const Text('Marcar um jogo'),
+        ),
+        if (temCamera) ...[
+          const SizedBox(height: 8),
+          FilledButton.tonalIcon(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(56),
+            ),
+            onPressed: _meus == null ? null : _camera,
+            icon: const Icon(Icons.photo_camera),
+            label: const Text('Ler o bilhete com a câmera'),
+          ),
+        ],
+        const SizedBox(height: 16),
+
+        // Resumo + jogos
+        if (r != null && confs.isNotEmpty) ...[
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: premiados > 0
+                  ? cs.tertiaryContainer
+                  : cs.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  premiados == 0
+                      ? 'Nenhum jogo premiado neste concurso.'
+                      : premiados == 1
+                      ? 'Você tem 1 jogo premiado!'
+                      : 'Você tem $premiados jogos premiados!',
+                  style: tt.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                if (premiados > 0) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Leve o bilhete de papel numa lotérica. '
+                    'Prêmios grandes são pagos numa agência da Caixa.',
+                    style: tt.bodyLarge,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+                if (Voz.disponivel) ...[
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () => _falar(_textoParaFalar(r, confs)),
+                    icon: Icon(_falando ? Icons.stop : Icons.volume_up),
+                    label: Text(_falando ? 'Parar' : 'Ouvir o resultado'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (var i = 0; i < confs.length; i++)
+            _CartaoJogo(
+              n: i + 1,
+              l: _l,
+              c: confs[i],
+              premio: r.premio,
+              onEditar: () => _editar(i, jogos[i]),
+              onRemover: () => _remover(i),
+            ),
+          TextButton.icon(
+            onPressed: _removerTodos,
+            icon: const Icon(Icons.delete_sweep_outlined),
+            label: Text('Tirar todos os jogos da ${_l.nome}'),
+          ),
+        ] else if (_meus != null && jogos.isEmpty)
+          Text(
+            'Marque o seu jogo${temCamera ? ' ou leia o bilhete' : ''} para conferir. '
+            'Ele fica guardado: no próximo sorteio é só abrir o app.',
+            style: tt.bodyLarge,
+            textAlign: TextAlign.center,
+          ),
+        const SizedBox(height: 16),
+        const _Golpes(),
+      ],
+    );
+  }
+}
+
+class _CartaoJogo extends StatelessWidget {
+  final int n;
+  final Loteria l;
+  final Conferencia c;
+  final Map<int, double> premio;
+  final VoidCallback onEditar;
+  final VoidCallback onRemover;
+  const _CartaoJogo({
+    required this.n,
+    required this.l,
+    required this.c,
+    required this.premio,
+    required this.onEditar,
+    required this.onRemover,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    // Faixa ganha sem valor publicado (ninguém mais ganhou, ou ainda em apuração).
+    final semValor = c.premios.keys.any((f) => (premio[f] ?? 0) == 0);
+    return Card(
+      color: c.ganhou ? cs.tertiaryContainer : null,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Text('Jogo $n', style: tt.titleMedium),
+                const Spacer(),
+                IconButton(
+                  tooltip: 'Corrigir',
+                  onPressed: onEditar,
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+                IconButton(
+                  tooltip: 'Tirar',
+                  onPressed: onRemover,
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            Bolas(c.jogo, destaque: c.acertadas, tamanho: 40),
+            const SizedBox(height: 12),
+            Text(
+              frase(l, c),
+              style: (c.ganhou ? tt.titleLarge : tt.titleMedium)?.copyWith(
+                fontWeight: c.ganhou ? FontWeight.bold : null,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            if (c.ganhou && c.valor > 0)
+              Text(
+                'Prêmio aproximado: ${reais(c.valor)}'
+                '${semValor ? ' (falta o valor de uma faixa)' : ''}',
+                style: tt.bodyLarge,
+                textAlign: TextAlign.center,
+              )
+            else if (c.ganhou)
+              Text(
+                'O valor ainda não foi divulgado.',
+                style: tt.bodyLarge,
+                textAlign: TextAlign.center,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Golpes extends StatelessWidget {
+  const _Golpes();
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    Widget item(String s) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('•  '),
+          Expanded(child: Text(s, style: tt.bodyLarge)),
+        ],
+      ),
+    );
+    return Card(
+      child: ExpansionTile(
+        leading: const Icon(Icons.shield_outlined),
+        title: const Text('Cuidado com golpes'),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+        children: [
+          item(
+            'O bilhete é o seu dinheiro: quem estiver com ele recebe o '
+            'prêmio. Não mande foto do bilhete para ninguém, nem pelo '
+            'WhatsApp.',
+          ),
+          item(
+            'A Caixa não liga, não manda mensagem e nunca pede PIX, '
+            'depósito ou taxa para "liberar" prêmio. Quem pede é golpista.',
+          ),
+          item(
+            'Prêmio se recebe com o bilhete de papel, numa lotérica ou '
+            'agência da Caixa. Você tem 90 dias depois do sorteio.',
+          ),
+          item(
+            'Desconfie de quem diz ter um bilhete premiado e quer vender '
+            'ou "dividir" com você: é o golpe do bilhete premiado.',
+          ),
+          item(
+            'Este app só confere. Ele não é da Caixa e não paga prêmio. '
+            'O resultado oficial está em loterias.caixa.gov.br.',
+          ),
+        ],
+      ),
+    );
+  }
+}

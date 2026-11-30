@@ -179,6 +179,10 @@ void main() {
   testWidgets('app abre e gera um jogo', (tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const MegaLabApp());
+    await tester.pumpAndSettle();
+    expect(find.text('Marcar um jogo'), findsOneWidget); // abre no Conferir
+    await tester.tap(find.text('Gerar'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Gerar jogo'));
     await tester.pump();
     expect(find.textContaining('Popularidade'), findsOneWidget);

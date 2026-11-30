@@ -1,15 +1,30 @@
 import 'package:flutter/material.dart';
 
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
 import 'core/dados.dart';
 import 'ui/chances_tab.dart';
+import 'ui/conferir_tab.dart';
 import 'ui/gerar_tab.dart';
 import 'ui/seguranca_tab.dart';
 import 'ui/simular_tab.dart';
 
-void main() => runApp(const MegaLabApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    letraGrande.value = prefs.getBool(chaveLetraGrande) ?? false;
+  } catch (_) {}
+  runApp(const MegaLabApp());
+}
 
 /// Último jogo gerado, compartilhado entre as abas Gerar e Simular.
 final ValueNotifier<List<int>?> jogoAtual = ValueNotifier(null);
+
+/// Aumenta todo o texto do app (por cima do tamanho escolhido no celular).
+final ValueNotifier<bool> letraGrande = ValueNotifier(false);
+const escalaLetraGrande = 1.3;
 
 class MegaLabApp extends StatelessWidget {
   const MegaLabApp({super.key});
@@ -28,6 +43,23 @@ class MegaLabApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: tema(Brightness.light),
       darkTheme: tema(Brightness.dark),
+      locale: const Locale('pt', 'BR'),
+      supportedLocales: const [Locale('pt', 'BR')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      builder: (context, child) => ValueListenableBuilder<bool>(
+        valueListenable: letraGrande,
+        builder: (context, grande, _) {
+          final mq = MediaQuery.of(context);
+          return MediaQuery(
+            data: mq.copyWith(
+              textScaler: TextScaler.linear(
+                mq.textScaler.scale(1) * (grande ? escalaLetraGrande : 1),
+              ),
+            ),
+            child: child!,
+          );
+        },
+      ),
       home: const Home(),
     );
   }
@@ -58,7 +90,8 @@ class _HomeState extends State<Home> {
               ? 'Não há nada guardado neste aparelho.'
               : 'Vai apagar:\n'
                     '• ${d.jogos} jogo(s) do histórico\n'
-                    '• ${d.concursos} concurso(s) da Caixa guardados\n\n'
+                    '• ${d.concursos} concurso(s) da Caixa guardados\n'
+                    '• ${d.conferir} jogo(s) guardado(s) para conferir\n\n'
                     'Os concursos são baixados de novo na próxima simulação. '
                     'Não dá para desfazer.',
         ),
@@ -78,6 +111,7 @@ class _HomeState extends State<Home> {
     if (ok != true) return;
     await apagarDadosLocais();
     jogoAtual.value = null;
+    letraGrande.value = false;
     if (!mounted) return;
     setState(() => _geracao++);
     ScaffoldMessenger.of(context)
@@ -92,11 +126,22 @@ class _HomeState extends State<Home> {
         actions: [
           PopupMenuButton<String>(
             tooltip: 'Mais opções',
-            onSelected: (v) {
+            onSelected: (v) async {
               if (v == 'apagar') _apagarDados();
+              if (v == 'letra') {
+                letraGrande.value = !letraGrande.value;
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setBool(chaveLetraGrande, letraGrande.value);
+              }
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(
+            itemBuilder: (_) => [
+              CheckedPopupMenuItem(
+                value: 'letra',
+                checked: letraGrande.value,
+                child: const Text('Letra grande'),
+              ),
+              const PopupMenuDivider(),
+              const PopupMenuItem(
                 value: 'apagar',
                 child: ListTile(
                   leading: Icon(Icons.delete_outline),
@@ -113,6 +158,7 @@ class _HomeState extends State<Home> {
           key: ValueKey(_geracao),
           index: _aba,
           children: [
+            const ConferirTab(),
             GerarTab(jogoAtual: jogoAtual),
             SimularTab(jogoAtual: jogoAtual),
             const ChancesTab(),
@@ -124,6 +170,10 @@ class _HomeState extends State<Home> {
         selectedIndex: _aba,
         onDestinationSelected: (i) => setState(() => _aba = i),
         destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.fact_check_outlined),
+            label: 'Conferir',
+          ),
           NavigationDestination(
             icon: Icon(Icons.casino_outlined),
             label: 'Gerar',
