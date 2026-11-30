@@ -30,8 +30,12 @@ class JogoGerado {
 
 /// Sorteia até achar um jogo sem padrões populares (se [filtrar]).
 /// Descartar jogos não muda a chance de ganhar: só evita dividir o prêmio.
-JogoGerado gerarJogo(int k,
-    {bool filtrar = true, List<int>? ultimoResultado, Random? rng}) {
+JogoGerado gerarJogo(
+  int k, {
+  bool filtrar = true,
+  List<int>? ultimoResultado,
+  Random? rng,
+}) {
   final r = rng ?? Random.secure();
   var tentativas = 0;
   while (true) {

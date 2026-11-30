@@ -23,7 +23,8 @@ String reais(num v) {
 /// 0.0123 → "1,23%"; valores muito pequenos em notação mais legível.
 String pct(double p) {
   final v = p * 100;
-  if (v >= 0.01 || v == 0) return '${v.toStringAsFixed(2).replaceAll('.', ',')}%';
+  if (v >= 0.01 || v == 0)
+    return '${v.toStringAsFixed(2).replaceAll('.', ',')}%';
   return '${v.toStringAsPrecision(2).replaceAll('.', ',')}%';
 }
 

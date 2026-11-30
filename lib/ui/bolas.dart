@@ -6,8 +6,12 @@ class Bolas extends StatelessWidget {
   final List<int> dezenas;
   final Set<int> destaque;
   final double tamanho;
-  const Bolas(this.dezenas,
-      {super.key, this.destaque = const {}, this.tamanho = 44});
+  const Bolas(
+    this.dezenas, {
+    super.key,
+    this.destaque = const {},
+    this.tamanho = 44,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -26,11 +30,14 @@ class Bolas extends StatelessWidget {
               shape: BoxShape.circle,
               color: destaque.contains(n) ? cs.tertiary : cs.primary,
             ),
-            child: Text(dezena(n),
-                style: TextStyle(
-                    color: destaque.contains(n) ? cs.onTertiary : cs.onPrimary,
-                    fontWeight: FontWeight.bold,
-                    fontSize: tamanho * 0.38)),
+            child: Text(
+              dezena(n),
+              style: TextStyle(
+                color: destaque.contains(n) ? cs.onTertiary : cs.onPrimary,
+                fontWeight: FontWeight.bold,
+                fontSize: tamanho * 0.38,
+              ),
+            ),
           ),
       ],
     );

@@ -50,8 +50,14 @@ class Horizonte {
   final double chanceSena;
   final double quinasEsperadas;
   final double quadrasEsperadas;
-  const Horizonte(this.anos, this.apostas, this.gasto, this.chanceSena,
-      this.quinasEsperadas, this.quadrasEsperadas);
+  const Horizonte(
+    this.anos,
+    this.apostas,
+    this.gasto,
+    this.chanceSena,
+    this.quinasEsperadas,
+    this.quadrasEsperadas,
+  );
 }
 
 /// Jogar a mesma aposta de [k] dezenas em todos os sorteios por [anos].

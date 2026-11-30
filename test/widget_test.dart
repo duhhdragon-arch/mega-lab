@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mega_lab/core/caixa_api.dart';
+import 'package:mega_lab/core/dados.dart';
 import 'package:mega_lab/core/generator.dart';
 import 'package:mega_lab/core/mt19937.dart';
 import 'package:mega_lab/core/odds.dart';
@@ -74,17 +75,33 @@ void main() {
 
   group('Padrões', () {
     test('casos clássicos', () {
-      expect(analisar([1, 2, 3, 4, 5, 6]).padroes,
-          containsAll([Padrao.datas, Padrao.sequencia, Padrao.progressao]));
-      expect(analisar([5, 10, 15, 20, 25, 30]).padroes,
-          containsAll([Padrao.multiplos5, Padrao.progressao]));
-      expect(analisar([3, 13, 23, 33, 43, 53]).padroes, contains(Padrao.coluna));
-      expect(analisar([41, 43, 45, 47, 49, 52]).padroes, contains(Padrao.linha));
-      expect(analisar([2, 14, 26, 38, 44, 58]).padroes, contains(Padrao.paridade));
       expect(
-          analisar([4, 19, 22, 23, 28, 37], ultimoResultado: [4, 19, 22, 23, 28, 37])
-              .padroes,
-          contains(Padrao.repeteUltimo));
+        analisar([1, 2, 3, 4, 5, 6]).padroes,
+        containsAll([Padrao.datas, Padrao.sequencia, Padrao.progressao]),
+      );
+      expect(
+        analisar([5, 10, 15, 20, 25, 30]).padroes,
+        containsAll([Padrao.multiplos5, Padrao.progressao]),
+      );
+      expect(
+        analisar([3, 13, 23, 33, 43, 53]).padroes,
+        contains(Padrao.coluna),
+      );
+      expect(
+        analisar([41, 43, 45, 47, 49, 52]).padroes,
+        contains(Padrao.linha),
+      );
+      expect(
+        analisar([2, 14, 26, 38, 44, 58]).padroes,
+        contains(Padrao.paridade),
+      );
+      expect(
+        analisar(
+          [4, 19, 22, 23, 28, 37],
+          ultimoResultado: [4, 19, 22, 23, 28, 37],
+        ).padroes,
+        contains(Padrao.repeteUltimo),
+      );
     });
     test('jogo do PDF é limpo', () {
       expect(analisar([6, 24, 31, 36, 51, 59]).limpo, isTrue);
@@ -97,13 +114,20 @@ void main() {
         if (analisar(sortear(6, rng: r)).limpo) limpos++;
       }
       // ignore: avoid_print
-      print('Jogos de 6 que passam limpos: ${(limpos / n * 100).toStringAsFixed(1)}%');
+      print(
+        'Jogos de 6 que passam limpos: ${(limpos / n * 100).toStringAsFixed(1)}%',
+      );
       expect(limpos / n, inInclusiveRange(0.7, 0.95));
     });
   });
 
   group('Simulação', () {
-    final c = Concurso(1, '01/01/2026', [1, 2, 3, 4, 5, 6], {6: 1e6, 5: 1e4, 4: 500});
+    final c = Concurso(
+      1,
+      '01/01/2026',
+      [1, 2, 3, 4, 5, 6],
+      {6: 1e6, 5: 1e4, 4: 500},
+    );
     test('aposta de 7 que acerta a sena', () {
       final s = simular([1, 2, 3, 4, 5, 6, 7], [c]);
       expect(s.gasto, 42);
@@ -117,11 +141,12 @@ void main() {
     });
     test('JSON da Caixa é validado', () {
       expect(
-          () => Concurso.fromCaixa({
-                'numero': 1,
-                'listaDezenas': ['01', '02', '99', '04', '05', '06'],
-              }),
-          throwsFormatException);
+        () => Concurso.fromCaixa({
+          'numero': 1,
+          'listaDezenas': ['01', '02', '99', '04', '05', '06'],
+        }),
+        throwsFormatException,
+      );
     });
   });
 
@@ -160,5 +185,23 @@ void main() {
     await tester.tap(find.text('Chances'));
     await tester.pumpAndSettle();
     expect(find.text('Chances por aposta'), findsOneWidget);
+  });
+
+  group('Apagar dados', () {
+    test('conta e apaga histórico e cache', () async {
+      SharedPreferences.setMockInitialValues({
+        chaveHistorico: '[[1,2,3,4,5,6],[7,8,9,10,11,12]]',
+        chaveCacheConcursos: '[{"n":1},{"n":2},{"n":3}]',
+      });
+      final antes = await lerDadosLocais();
+      expect(antes.jogos, 2);
+      expect(antes.concursos, 3);
+      await apagarDadosLocais();
+      expect((await lerDadosLocais()).vazio, isTrue);
+    });
+    test('dado corrompido conta como vazio', () async {
+      SharedPreferences.setMockInitialValues({chaveHistorico: '{lixo'});
+      expect((await lerDadosLocais()).jogos, 0);
+    });
   });
 }

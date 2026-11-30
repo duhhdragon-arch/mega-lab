@@ -8,8 +8,14 @@ class Simulacao {
   final Map<int, int> premios; // faixa (6/5/4) → quantidade de prêmios
   final Concurso? melhor;
   final int melhorAcertos;
-  const Simulacao(this.concursos, this.gasto, this.ganho, this.premios,
-      this.melhor, this.melhorAcertos);
+  const Simulacao(
+    this.concursos,
+    this.gasto,
+    this.ganho,
+    this.premios,
+    this.melhor,
+    this.melhorAcertos,
+  );
   double get saldo => ganho - gasto;
 }
 
@@ -36,6 +42,12 @@ Simulacao simular(List<int> dezenas, List<Concurso> concursos) {
       melhor = c;
     }
   }
-  return Simulacao(concursos.length, preco(k) * concursos.length, ganho,
-      premios, melhor, melhorAcertos);
+  return Simulacao(
+    concursos.length,
+    preco(k) * concursos.length,
+    ganho,
+    premios,
+    melhor,
+    melhorAcertos,
+  );
 }

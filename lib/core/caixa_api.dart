@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'dados.dart';
+
 /// Resultado de um concurso.
 class Concurso {
   final int numero;
@@ -20,31 +22,36 @@ class Concurso {
       final faixa = f['faixa'] as int; // 1 = sena, 2 = quina, 3 = quadra
       premio[7 - faixa] = (f['valorPremio'] as num).toDouble();
     }
-    final dezenas = (j['listaDezenas'] as List)
-        .map((e) => int.parse(e.toString()))
-        .toList()
-      ..sort();
+    final dezenas =
+        (j['listaDezenas'] as List).map((e) => int.parse(e.toString())).toList()
+          ..sort();
     // Validação: não confiar cegamente em dados vindos da rede.
     if (dezenas.length != 6 || dezenas.any((n) => n < 1 || n > 60)) {
       throw const FormatException('Concurso com dezenas inválidas');
     }
-    return Concurso(j['numero'] as int, j['dataApuracao'] as String? ?? '',
-        dezenas, premio);
+    return Concurso(
+      j['numero'] as int,
+      j['dataApuracao'] as String? ?? '',
+      dezenas,
+      premio,
+    );
   }
 
   Map<String, dynamic> toJson() => {
-        'n': numero,
-        'd': data,
-        'z': dezenas,
-        'p': premio.map((k, v) => MapEntry('$k', v)),
-      };
+    'n': numero,
+    'd': data,
+    'z': dezenas,
+    'p': premio.map((k, v) => MapEntry('$k', v)),
+  };
 
   factory Concurso.fromJson(Map<String, dynamic> j) => Concurso(
-        j['n'] as int,
-        j['d'] as String,
-        (j['z'] as List).cast<int>(),
-        (j['p'] as Map).map((k, v) => MapEntry(int.parse(k as String), (v as num).toDouble())),
-      );
+    j['n'] as int,
+    j['d'] as String,
+    (j['z'] as List).cast<int>(),
+    (j['p'] as Map).map(
+      (k, v) => MapEntry(int.parse(k as String), (v as num).toDouble()),
+    ),
+  );
 }
 
 /// Cliente da API pública de resultados da Caixa, com cache local incremental.
@@ -52,7 +59,7 @@ class Concurso {
 class CaixaApi {
   static const _base =
       'https://servicebus2.caixa.gov.br/portaldeloterias/api/megasena';
-  static const _cacheKey = 'cache_concursos_v1';
+  static const _cacheKey = chaveCacheConcursos;
   final http.Client _http;
   CaixaApi([http.Client? c]) : _http = c ?? http.Client();
 
@@ -88,13 +95,17 @@ class CaixaApi {
   Future<void> _salvarCache(Map<int, Concurso> c) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
-        _cacheKey, jsonEncode(c.values.map((e) => e.toJson()).toList()));
+      _cacheKey,
+      jsonEncode(c.values.map((e) => e.toJson()).toList()),
+    );
   }
 
   /// Devolve os últimos [quantidade] concursos (null = todos), baixando só o
   /// que falta no cache, em lotes paralelos.
-  Future<List<Concurso>> ultimos(int? quantidade,
-      {void Function(int feitos, int total)? progresso}) async {
+  Future<List<Concurso>> ultimos(
+    int? quantidade, {
+    void Function(int feitos, int total)? progresso,
+  }) async {
     final atual = await ultimo();
     final cache = await _lerCache();
     cache[atual.numero] = atual;
@@ -103,13 +114,14 @@ class CaixaApi {
         : (atual.numero - quantidade + 1).clamp(1, atual.numero);
     final faltando = [
       for (var n = inicio; n <= atual.numero; n++)
-        if (!cache.containsKey(n)) n
+        if (!cache.containsKey(n)) n,
     ];
     const lote = 8;
     for (var i = 0; i < faltando.length; i += lote) {
       final parte = faltando.skip(i).take(lote);
       final res = await Future.wait(
-          parte.map((n) async => Concurso.fromCaixa(await _get('$_base/$n'))));
+        parte.map((n) async => Concurso.fromCaixa(await _get('$_base/$n'))),
+      );
       for (final c in res) {
         cache[c.numero] = c;
       }
@@ -119,7 +131,7 @@ class CaixaApi {
     await _salvarCache(cache);
     return [
       for (var n = inicio; n <= atual.numero; n++)
-        if (cache[n] != null) cache[n]!
+        if (cache[n] != null) cache[n]!,
     ];
   }
 }
