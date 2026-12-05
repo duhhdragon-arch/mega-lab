@@ -30,6 +30,10 @@ class Loteria {
 
   int get menorFaixa => faixas.keys.reduce((a, b) => a < b ? a : b);
 
+  /// Jogos simples possíveis: a aposta simples ganha a faixa principal
+  /// com chance de 1 em [combinacoes] (Mega: 50.063.860).
+  int get combinacoes => comb(maior, sorteadas);
+
   /// Palavras que identificam a loteria num comprovante lido pela câmera.
   List<String> get palavras => switch (id) {
     'megasena' => const ['MEGA'],

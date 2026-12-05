@@ -45,6 +45,32 @@ const _semana = [
   'domingo',
 ];
 
+const _meses = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+];
+
+/// Para a leitura em voz: 130000000 → "130 milhões de reais".
+String reaisFalado(num v) {
+  if (v < 1e6) return reais(v);
+  final s = reaisGrande(v).substring(3); // tira o "R$ "
+  return '$s de reais';
+}
+
+/// Para a leitura em voz: DateTime(2026, 12, 6) → "domingo, 6 de dezembro".
+String dataFalada(DateTime d) =>
+    '${_semana[d.weekday - 1]}, ${d.day} de ${_meses[d.month - 1]}';
+
 /// DateTime(2026, 12, 6) → "domingo, 06/12/2026"
 String dataComDia(DateTime d) =>
     '${_semana[d.weekday - 1]}, ${dezena(d.day)}/${dezena(d.month)}/${d.year}';

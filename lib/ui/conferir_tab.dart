@@ -188,9 +188,12 @@ class _ConferirTabState extends State<ConferirTab> {
       b.write('Jogo ${i + 1}: ${frase(_l, cs[i])} ');
     }
     if (cs.any((c) => c.ganhou)) {
-      b.write('Leve o bilhete numa lotérica para receber.');
+      b.write('Leve o bilhete numa lotérica para receber. ');
     }
-    return b.toString();
+    if (r.proximo != null && r.numero == _ultimo[_l.id]) {
+      b.write(fraseProximo(r.proximo!));
+    }
+    return b.toString().trim();
   }
 
   Future<void> _falar(String texto) async {
@@ -433,6 +436,23 @@ class _ConferirTabState extends State<ConferirTab> {
   }
 }
 
+/// Próximo sorteio na leitura em voz.
+String fraseProximo(Proximo p) {
+  final b = StringBuffer(
+    'Próximo sorteio: ${dataFalada(p.data)}. '
+    'Prêmio estimado: ${reaisFalado(p.estimado)}.',
+  );
+  if (p.acumulado > 0) b.write(' Acumulado: ${reaisFalado(p.acumulado)}.');
+  return b.toString();
+}
+
+/// A chance de uma aposta simples em escala humana: adivinhar um dia
+/// sorteado entre os próximos N anos (Mega: 1 dia em 137.161 anos).
+String fraseChance(Loteria l) =>
+    'Chance com uma aposta simples: 1 em ${inteiro(l.combinacoes)}. '
+    'É como adivinhar um dia sorteado entre os próximos '
+    '${inteiro(l.combinacoes / 365)} anos.';
+
 /// Quadro do próximo sorteio: data, prêmio estimado e quanto já acumulou.
 class _ProximoSorteio extends StatelessWidget {
   final Loteria loteria;
@@ -486,6 +506,15 @@ class _ProximoSorteio extends StatelessWidget {
                 style: tt.bodyMedium?.copyWith(color: cs.onPrimaryContainer),
                 textAlign: TextAlign.center,
               ),
+            Divider(
+              height: 24,
+              color: cs.onPrimaryContainer.withValues(alpha: 0.3),
+            ),
+            Text(
+              fraseChance(loteria),
+              style: tt.bodySmall?.copyWith(color: cs.onPrimaryContainer),
+              textAlign: TextAlign.center,
+            ),
           ],
         ),
       ),

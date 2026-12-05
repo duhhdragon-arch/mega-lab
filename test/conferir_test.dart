@@ -139,6 +139,27 @@ void main() {
       expect(reaisGrande(2.5e9), 'R\$ 2,5 bilhões');
       expect(reaisGrande(818.19), 'R\$ 818,19');
     });
+    test('próximo sorteio na leitura em voz', () {
+      final p = Resultado.fromCaixa(megaSena, _json(megaSena, 3094)).proximo!;
+      expect(
+        fraseProximo(p),
+        'Próximo sorteio: domingo, 6 de dezembro. '
+        'Prêmio estimado: 130 milhões de reais. '
+        'Acumulado: 117,7 milhões de reais.',
+      );
+      expect(reaisFalado(1e6), '1 milhão de reais');
+    });
+    test('chance em escala humana (tabela oficial da Caixa)', () {
+      expect(megaSena.combinacoes, 50063860);
+      expect(quina.combinacoes, 24040016);
+      expect(lotofacil.combinacoes, 3268760);
+      expect(
+        fraseChance(megaSena),
+        'Chance com uma aposta simples: 1 em 50.063.860. '
+        'É como adivinhar um dia sorteado entre os próximos 137.161 anos.',
+      );
+      expect(fraseChance(lotofacil), contains('8.956 anos'));
+    });
     test('próximo concurso estranho é ignorado sem quebrar o resultado', () {
       for (final (campo, valor) in [
         ('dataProximoConcurso', '31/02/2026'),
