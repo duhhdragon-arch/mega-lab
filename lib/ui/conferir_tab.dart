@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/loterias.dart';
 import '../core/meus_jogos.dart';
+import 'avisos.dart';
 import 'bolas.dart';
 import 'formato.dart';
 import 'ler_bilhete.dart';
@@ -439,9 +440,69 @@ class _ConferirTabState extends State<ConferirTab> {
             style: tt.bodyLarge,
             textAlign: TextAlign.center,
           ),
+        if (Avisos.disponivel && (_meus?.total ?? 0) > 0) ...[
+          const SizedBox(height: 8),
+          const _InterruptorAviso(),
+        ],
         const SizedBox(height: 16),
         const _Golpes(),
       ],
+    );
+  }
+}
+
+/// "Avisar quando sair o resultado" (Android). O Android 13+ pergunta a
+/// permissão de notificação na primeira vez que a pessoa liga.
+class _InterruptorAviso extends StatefulWidget {
+  const _InterruptorAviso();
+  @override
+  State<_InterruptorAviso> createState() => _InterruptorAvisoState();
+}
+
+class _InterruptorAvisoState extends State<_InterruptorAviso> {
+  bool? _ligado; // null = ainda lendo
+
+  @override
+  void initState() {
+    super.initState();
+    Avisos.estado().then((e) {
+      // Ligado sem permissão (retirada nas Configurações) conta como desligado.
+      if (mounted) setState(() => _ligado = e.$1 && e.$2);
+    });
+  }
+
+  Future<void> _trocar(bool v) async {
+    if (!v) {
+      await Avisos.desativar();
+      if (mounted) setState(() => _ligado = false);
+      return;
+    }
+    final ok = await Avisos.ativar();
+    if (!mounted) return;
+    setState(() => _ligado = ok);
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Sem permissão para notificar. Dá para liberar em '
+            'Configurações > Apps > Mega Lab > Notificações.',
+          ),
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      secondary: const Icon(Icons.notifications_active_outlined),
+      title: const Text('Avisar quando sair o resultado'),
+      subtitle: const Text(
+        'O celular confere seus jogos guardados e avisa se ganhou.',
+      ),
+      value: _ligado ?? false,
+      onChanged: _ligado == null ? null : _trocar,
     );
   }
 }

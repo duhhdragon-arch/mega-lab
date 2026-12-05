@@ -63,3 +63,14 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Bibliotecas do próprio Google (AndroidX), sem terceiros:
+    // WorkManager agenda a checagem do resultado; core mostra a notificação.
+    // Versões compatíveis com compileSdk 36 (core 1.19+ exige o 37).
+    implementation("androidx.work:work-runtime:2.11.2")
+    implementation("androidx.core:core:1.18.0")
+
+    // Só para os testes do Conferencia.kt (rodam no computador, não vão no app).
+    testImplementation("junit:junit:4.13.2")
+}
