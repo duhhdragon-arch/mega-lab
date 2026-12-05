@@ -5,6 +5,7 @@ import '../core/meus_jogos.dart';
 import 'bolas.dart';
 import 'formato.dart';
 import 'ler_bilhete.dart';
+import 'tema.dart';
 import 'volante.dart';
 import 'voz.dart';
 
@@ -71,6 +72,7 @@ class _ConferirTabState extends State<ConferirTab> {
 
   void _trocarLoteria(Loteria l) {
     _voz.parar();
+    loteriaNaTela.value = l;
     setState(() {
       _l = l;
       _res = null;
@@ -135,6 +137,7 @@ class _ConferirTabState extends State<ConferirTab> {
     await _meus!.adicionar(b.loteria, b.jogos);
     if (!mounted) return;
     if (b.loteria != _l) {
+      loteriaNaTela.value = b.loteria;
       setState(() => _l = b!.loteria);
     }
     _buscar(b.concurso);
@@ -463,56 +466,77 @@ class _ProximoSorteio extends StatelessWidget {
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    return Card(
-      color: cs.primaryContainer,
+    // Degradê entre duas cores de mesma claridade (no Material 3, primary e
+    // tertiary; ou as versões "container", mais escuras, no tema escuro):
+    // o texto calculado para a primeira fica legível no quadro todo.
+    final escuro = Theme.of(context).brightness == Brightness.dark;
+    final inicio = escuro ? cs.primaryContainer : cs.primary;
+    final fim = escuro ? cs.tertiaryContainer : cs.tertiary;
+    final texto = escuro ? cs.onPrimaryContainer : cs.onPrimary;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [inicio, Color.lerp(inicio, fim, 0.4)!],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: inicio.withValues(alpha: 0.3),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(20),
         child: Column(
           children: [
             Text(
               'Próximo sorteio · concurso ${p.numero}',
-              style: tt.titleMedium?.copyWith(color: cs.onPrimaryContainer),
+              style: tt.titleMedium?.copyWith(color: texto),
               textAlign: TextAlign.center,
             ),
             Text(
               dataComDia(p.data),
-              style: tt.bodyLarge?.copyWith(color: cs.onPrimaryContainer),
+              style: tt.bodyLarge?.copyWith(color: texto),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
               reaisGrande(p.estimado),
               style: tt.headlineMedium?.copyWith(
-                color: cs.onPrimaryContainer,
+                color: texto,
                 fontWeight: FontWeight.bold,
               ),
               textAlign: TextAlign.center,
             ),
             Text(
               'prêmio estimado',
-              style: tt.bodyMedium?.copyWith(color: cs.onPrimaryContainer),
+              style: tt.bodyMedium?.copyWith(color: texto),
             ),
             if (p.acumulado > 0) ...[
               const SizedBox(height: 8),
               Text(
                 'Acumulado: ${reaisGrande(p.acumulado)}',
-                style: tt.bodyLarge?.copyWith(color: cs.onPrimaryContainer),
+                style: tt.bodyLarge?.copyWith(color: texto),
                 textAlign: TextAlign.center,
               ),
             ],
             if (p.especial > 0)
               Text(
                 '${loteria.especial} já tem ${reaisGrande(p.especial)} guardados',
-                style: tt.bodyMedium?.copyWith(color: cs.onPrimaryContainer),
+                style: tt.bodyMedium?.copyWith(color: texto),
                 textAlign: TextAlign.center,
               ),
             Divider(
               height: 24,
-              color: cs.onPrimaryContainer.withValues(alpha: 0.3),
+              color: texto.withValues(alpha: 0.3),
             ),
             Text(
               fraseChance(loteria),
-              style: tt.bodySmall?.copyWith(color: cs.onPrimaryContainer),
+              style: tt.bodySmall?.copyWith(color: texto),
               textAlign: TextAlign.center,
             ),
           ],

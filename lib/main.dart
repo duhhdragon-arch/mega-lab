@@ -4,11 +4,13 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/dados.dart';
+import 'core/loterias.dart';
 import 'ui/chances_tab.dart';
 import 'ui/conferir_tab.dart';
 import 'ui/gerar_tab.dart';
 import 'ui/seguranca_tab.dart';
 import 'ui/simular_tab.dart';
+import 'ui/tema.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,18 +33,11 @@ class MegaLabApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    ThemeData tema(Brightness b) => ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF209869),
-        brightness: b,
-      ),
-      useMaterial3: true,
-    );
     return MaterialApp(
       title: 'Mega Lab',
       debugShowCheckedModeBanner: false,
-      theme: tema(Brightness.light),
-      darkTheme: tema(Brightness.dark),
+      theme: temaDe(corDa(megaSena), Brightness.light),
+      darkTheme: temaDe(corDa(megaSena), Brightness.dark),
       locale: const Locale('pt', 'BR'),
       supportedLocales: const [Locale('pt', 'BR')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -112,6 +107,7 @@ class _HomeState extends State<Home> {
     await apagarDadosLocais();
     jogoAtual.value = null;
     letraGrande.value = false;
+    loteriaNaTela.value = megaSena; // a aba Conferir volta para a Mega
     if (!mounted) return;
     setState(() => _geracao++);
     ScaffoldMessenger.of(context)
@@ -120,6 +116,19 @@ class _HomeState extends State<Home> {
 
   @override
   Widget build(BuildContext context) {
+    // Na aba Conferir, o app pega a cor da loteria escolhida; as outras abas
+    // são só da Mega-Sena. AnimatedTheme faz a troca de cor suave.
+    final brilho = Theme.of(context).brightness;
+    return ValueListenableBuilder<Loteria>(
+      valueListenable: loteriaNaTela,
+      builder: (context, l, _) => AnimatedTheme(
+        data: temaDe(corDa(_aba == 0 ? l : megaSena), brilho),
+        child: _tela(context),
+      ),
+    );
+  }
+
+  Widget _tela(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Mega Lab'),
