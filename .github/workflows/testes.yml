@@ -1,0 +1,48 @@
+# Roda a análise e os testes a cada envio para o main e em cada pull request.
+#
+# Segurança (cadeia de suprimentos):
+# - Actions fixadas pelo hash do commit, não pela tag: uma tag pode ser
+#   movida para outro código se o repositório da action for invadido;
+#   o hash não muda. O comentário diz a versão; o Dependabot atualiza os dois.
+# - permissions: só leitura. Se um passo for comprometido, o token do
+#   workflow não consegue alterar o repositório.
+# - persist-credentials: false. O token não fica salvo no .git do runner.
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+
+      - name: Dependências
+        run: flutter pub get
+
+      - name: Análise
+        # Avisos "info" (como o material.dart deprecated) não derrubam o build.
+        run: flutter analyze --no-fatal-infos
+
+      - name: Testes
+        run: flutter test
