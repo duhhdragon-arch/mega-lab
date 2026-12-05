@@ -20,7 +20,8 @@ class BilheteLido {
 }
 
 final _numero = RegExp(r'(?<![\d,.])\d{1,2}(?![\d,.:/])');
-final _inicioJogo = RegExp(r'^\s*[A-J]\s*[).:-]?\s+\d');
+final _rotuloJogo = RegExp(r'^(?:APOSTA|JOGO)\s+(?=[A-J]\s*[).:-]?\s+\d)');
+final _inicioJogo =RegExp(r'^\s*[A-J]\s*[).:-]?\s+\d');
 final _concurso = RegExp(
   r'CONC(?:URSO)?S?\D{0,6}(\d{3,5})(?:\D{1,6}(\d{3,5}))?',
 );
@@ -40,6 +41,9 @@ BilheteLido lerBilhete(String texto, {Loteria? padrao}) {
       .split(RegExp(r'\r?\n'))
       // O OCR às vezes lê o zero como letra O: só troca colado num dígito.
       .map((s) => s.replaceAll(RegExp(r'(?<=\d)O|O(?=\d)'), '0').trim())
+      // Comprovante digital (app/site da Caixa): "Aposta A: 6-24-31-...".
+      // Sem a palavra, sobra "A: 6-24-..." e a letra abre o jogo como sempre.
+      .map((s) => s.replaceFirst(_rotuloJogo, ''))
       .toList();
   final tudo = linhas.join('\n');
 

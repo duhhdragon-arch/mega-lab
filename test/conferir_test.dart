@@ -151,6 +151,34 @@ VALOR R\$ 12,00
         [5, 10, 22, 31, 44, 60], // "1O" lido como 10
       ]);
     });
+    test('comprovante digital da Caixa ("Aposta A: 6-24-...")', () {
+      // Formato do PDF do app/site Loterias CAIXA (dados pessoais omitidos).
+      const texto = '''
+2° Via - Comprovante da aposta na Mega-Sena
+CAIXA
+R\$ 12,00
+28/11/2026
+20:46:11
+Aposta realizada com sucesso!
+Número do Concurso
+Data do Concurso
+3092
+29/11/2026
+Apostas
+Aposta A: 6-24-31-36-51-59
+Aposta B: 10-11-13-29-31-55
+Código da Operação
+00000000000
+''';
+      final b = lerBilhete(texto);
+      expect(b.loteria, megaSena);
+      expect(b.concurso, 3092);
+      expect(b.concursoFinal, isNull);
+      expect(b.jogos, [
+        [6, 24, 31, 36, 51, 59],
+        [10, 11, 13, 29, 31, 55],
+      ]);
+    });
     test('Lotofácil com o jogo quebrado em 3 linhas', () {
       const texto = '''
 LOTOFACIL
