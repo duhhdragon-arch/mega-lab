@@ -20,7 +20,36 @@ String reais(num v) {
   return '${neg ? '-' : ''}R\$ ${_milhar(partes[0])},${partes[1]}';
 }
 
-/// 0.0123 → "1,23%"; valores muito pequenos em notação mais legível.
+/// Valor grande do jeito que se fala: 117708999.9 → "R$ 117,7 milhões",
+/// 130000000 → "R$ 130 milhões". Abaixo de 1 milhão, igual a [reais].
+String reaisGrande(num v) {
+  String curto(double x, String um, String varios) {
+    var s = x.toStringAsFixed(1);
+    if (s.endsWith('.0')) s = s.substring(0, s.length - 2);
+    s = s.replaceAll('.', ',');
+    return 'R\$ $s ${s == '1' ? um : varios}';
+  }
+
+  if (v >= 1e9) return curto(v / 1e9, 'bilhão', 'bilhões');
+  if (v >= 1e6) return curto(v / 1e6, 'milhão', 'milhões');
+  return reais(v);
+}
+
+const _semana = [
+  'segunda',
+  'terça',
+  'quarta',
+  'quinta',
+  'sexta',
+  'sábado',
+  'domingo',
+];
+
+/// DateTime(2026, 12, 6) → "domingo, 06/12/2026"
+String dataComDia(DateTime d) =>
+    '${_semana[d.weekday - 1]}, ${dezena(d.day)}/${dezena(d.month)}/${d.year}';
+
+/// 0.0123 →"1,23%"; valores muito pequenos em notação mais legível.
 String pct(double p) {
   final v = p * 100;
   if (v >= 0.01 || v == 0)

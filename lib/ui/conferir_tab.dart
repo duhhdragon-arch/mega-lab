@@ -330,6 +330,15 @@ class _ConferirTabState extends State<ConferirTab> {
             ),
           ),
         ),
+        if (!_carregando &&
+            _erro == null &&
+            r != null &&
+            r.loteria == _l &&
+            r.numero == ultimo &&
+            r.proximo != null) ...[
+          const SizedBox(height: 12),
+          _ProximoSorteio(_l, r.proximo!),
+        ],
         const SizedBox(height: 16),
 
         // Ações
@@ -420,6 +429,66 @@ class _ConferirTabState extends State<ConferirTab> {
         const SizedBox(height: 16),
         const _Golpes(),
       ],
+    );
+  }
+}
+
+/// Quadro do próximo sorteio: data, prêmio estimado e quanto já acumulou.
+class _ProximoSorteio extends StatelessWidget {
+  final Loteria loteria;
+  final Proximo p;
+  const _ProximoSorteio(this.loteria, this.p);
+
+  @override
+  Widget build(BuildContext context) {
+    final tt = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    return Card(
+      color: cs.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Text(
+              'Próximo sorteio · concurso ${p.numero}',
+              style: tt.titleMedium?.copyWith(color: cs.onPrimaryContainer),
+              textAlign: TextAlign.center,
+            ),
+            Text(
+              dataComDia(p.data),
+              style: tt.bodyLarge?.copyWith(color: cs.onPrimaryContainer),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              reaisGrande(p.estimado),
+              style: tt.headlineMedium?.copyWith(
+                color: cs.onPrimaryContainer,
+                fontWeight: FontWeight.bold,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            Text(
+              'prêmio estimado',
+              style: tt.bodyMedium?.copyWith(color: cs.onPrimaryContainer),
+            ),
+            if (p.acumulado > 0) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Acumulado: ${reaisGrande(p.acumulado)}',
+                style: tt.bodyLarge?.copyWith(color: cs.onPrimaryContainer),
+                textAlign: TextAlign.center,
+              ),
+            ],
+            if (p.especial > 0)
+              Text(
+                '${loteria.especial} já tem ${reaisGrande(p.especial)} guardados',
+                style: tt.bodyMedium?.copyWith(color: cs.onPrimaryContainer),
+                textAlign: TextAlign.center,
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

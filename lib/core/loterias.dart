@@ -36,6 +36,14 @@ class Loteria {
     'quina' => const ['QUINA'],
     _ => const ['LOTOFACIL', 'LOTOFÁCIL', 'LOTO FACIL'],
   };
+
+  /// Concurso especial do ano, que recebe parte de cada prêmio ao longo
+  /// do ano e não acumula: se ninguém acertar, o prêmio desce de faixa.
+  String get especial => switch (id) {
+    'megasena' => 'Mega da Virada',
+    'quina' => 'Quina de São João',
+    _ => 'Lotofácil da Independência',
+  };
 }
 
 const megaSena = Loteria(
@@ -88,6 +96,46 @@ List<int>? validarJogo(Loteria l, Iterable<int> dezenas) {
   return d;
 }
 
+/// O que a Caixa anuncia para o concurso seguinte a um resultado.
+class Proximo {
+  final int numero;
+  final DateTime data;
+  final double estimado; // prêmio estimado da faixa principal
+  final double acumulado; // parte do estimado que veio de concursos sem ganhador
+  final double especial; // já guardado para o concurso especial do ano
+  const Proximo(
+    this.numero,
+    this.data,
+    this.estimado,
+    this.acumulado,
+    this.especial,
+  );
+
+  /// Lê os campos "próximo" do JSON. É um extra: se algo vier estranho,
+  /// devolve null e a tela simplesmente não mostra o quadro.
+  static Proximo? fromCaixa(Map<String, dynamic> j, int atual) {
+    double? valor(Object? v) =>
+        v is num && v.isFinite && v >= 0 && v < 1e11 ? v.toDouble() : null;
+    final numero = j['numeroConcursoProximo'];
+    final m = RegExp(
+      r'^(\d{2})/(\d{2})/(\d{4})$',
+    ).firstMatch('${j['dataProximoConcurso']}');
+    final estimado = valor(j['valorEstimadoProximoConcurso']);
+    if (numero is! int || numero != atual + 1 || m == null) return null;
+    if (estimado == null || estimado == 0) return null;
+    final dia = int.parse(m[1]!), mes = int.parse(m[2]!);
+    final data = DateTime(int.parse(m[3]!), mes, dia);
+    if (data.day != dia || data.month != mes) return null; // 31/02 etc.
+    return Proximo(
+      numero,
+      data,
+      estimado,
+      valor(j['valorAcumuladoProximoConcurso']) ?? 0,
+      valor(j['valorAcumuladoConcursoEspecial']) ?? 0,
+    );
+  }
+}
+
 class Resultado {
   final Loteria loteria;
   final int numero;
@@ -98,14 +146,18 @@ class Resultado {
   /// Prêmio por ganhador em cada faixa (acertos → R$). 0 = ninguém ganhou.
   final Map<int, double> premio;
 
+  /// Próximo concurso anunciado junto com este resultado (pode faltar).
+  final Proximo? proximo;
+
   const Resultado(
     this.loteria,
     this.numero,
     this.data,
     this.dezenas,
     this.premio,
-    this.acumulou,
-  );
+    this.acumulou, {
+    this.proximo,
+  });
 
   /// Lê o JSON da Caixa. Dados da rede não são confiáveis: valida tudo.
   factory Resultado.fromCaixa(Loteria l, Map<String, dynamic> j) {
@@ -127,13 +179,15 @@ class Resultado {
         premio[acertos] = (f['valorPremio'] as num? ?? 0).toDouble();
       }
     }
+    final numero = j['numero'] as int;
     return Resultado(
       l,
-      j['numero'] as int,
+      numero,
       j['dataApuracao'] as String? ?? '',
       dezenas,
       premio,
       j['acumulado'] == true,
+      proximo: Proximo.fromCaixa(j, numero),
     );
   }
 }

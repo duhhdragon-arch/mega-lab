@@ -9,6 +9,7 @@ import 'package:mega_lab/core/leitor_bilhete.dart';
 import 'package:mega_lab/core/loterias.dart';
 import 'package:mega_lab/core/meus_jogos.dart';
 import 'package:mega_lab/ui/conferir_tab.dart';
+import 'package:mega_lab/ui/formato.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Respostas reais da API da Caixa (29/11/2026), resumidas.
@@ -23,6 +24,12 @@ Map<String, dynamic> _json(Loteria l, int n) => switch (l.id) {
       {'descricaoFaixa': '5 acertos', 'faixa': 2, 'valorPremio': 40340.53},
       {'descricaoFaixa': '4 acertos', 'faixa': 3, 'valorPremio': 818.19},
     ],
+    // Campos do próximo concurso (valores reais de 05/12/2026).
+    'numeroConcursoProximo': n + 1,
+    'dataProximoConcurso': '06/12/2026',
+    'valorEstimadoProximoConcurso': 130000000.0,
+    'valorAcumuladoProximoConcurso': 117708999.9,
+    'valorAcumuladoConcursoEspecial': 173139886.81,
   },
   'quina' => {
     'numero': n,
@@ -117,6 +124,37 @@ void main() {
       final j = _json(megaSena, 1)
         ..['listaDezenas'] = ['01', '01', '03', '04', '05', '06'];
       expect(() => Resultado.fromCaixa(megaSena, j), throwsFormatException);
+    });
+    test('lê o próximo concurso (data, estimado, acumulado, especial)', () {
+      final p = Resultado.fromCaixa(megaSena, _json(megaSena, 3094)).proximo!;
+      expect(p.numero, 3095);
+      expect(p.data, DateTime(2026, 12, 6));
+      expect(p.estimado, 130000000.0);
+      expect(p.acumulado, 117708999.9);
+      expect(p.especial, 173139886.81);
+      expect(dataComDia(p.data), 'domingo, 06/12/2026');
+      expect(reaisGrande(p.estimado), 'R\$ 130 milhões');
+      expect(reaisGrande(p.acumulado), 'R\$ 117,7 milhões');
+      expect(reaisGrande(1e6), 'R\$ 1 milhão');
+      expect(reaisGrande(2.5e9), 'R\$ 2,5 bilhões');
+      expect(reaisGrande(818.19), 'R\$ 818,19');
+    });
+    test('próximo concurso estranho é ignorado sem quebrar o resultado', () {
+      for (final (campo, valor) in [
+        ('dataProximoConcurso', '31/02/2026'),
+        ('dataProximoConcurso', '<script>'),
+        ('numeroConcursoProximo', 9999),
+        ('valorEstimadoProximoConcurso', -1),
+        ('valorEstimadoProximoConcurso', '130 milhões'),
+        ('valorEstimadoProximoConcurso', 1e15),
+      ]) {
+        final j = _json(megaSena, 3094)..[campo] = valor;
+        final r = Resultado.fromCaixa(megaSena, j);
+        expect(r.proximo, isNull, reason: '$campo = $valor');
+        expect(r.dezenas.length, 6);
+      }
+      // Quina e Lotofácil do exemplo não trazem os campos: sem quadro.
+      expect(Resultado.fromCaixa(quina, _json(quina, 1)).proximo, isNull);
     });
     test('concurso que não existe dá mensagem clara', () async {
       final api = LoteriasApi(_clienteFalso());
@@ -270,6 +308,10 @@ A 01 02 03 04 05
         );
         await t.pumpAndSettle();
         expect(find.text('Concurso 3092'), findsOneWidget);
+        await t.scrollUntilVisible(find.text('R\$ 130 milhões'), 200);
+        expect(find.text('Próximo sorteio · concurso 3093'), findsOneWidget);
+        expect(find.text('Acumulado: R\$ 117,7 milhões'), findsOneWidget);
+        expect(find.textContaining('Mega da Virada já tem'), findsOneWidget);
         await t.scrollUntilVisible(find.text('Você tem 1 jogo premiado!'), 200);
         await t.scrollUntilVisible(find.textContaining('QUADRA'), 200);
         expect(find.textContaining('R\$ 818,19'), findsOneWidget);
