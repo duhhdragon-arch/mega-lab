@@ -15,6 +15,15 @@ class Loteria {
   final int minMarcadas;
   final int maxMarcadas;
 
+  /// Preço da aposta simples (vigente em dez/2026).
+  final double precoSimples;
+
+  /// Colunas do volante (Mega e Quina: 10 por linha; Lotofácil: 5×5).
+  final int colunas;
+
+  /// Maior aposta que a aba Gerar oferece.
+  final int maxGerar;
+
   /// Faixas premiadas (acertos) e o nome popular de cada uma.
   final Map<int, String> faixas;
 
@@ -26,7 +35,16 @@ class Loteria {
     required this.minMarcadas,
     required this.maxMarcadas,
     required this.faixas,
+    required this.precoSimples,
+    required this.colunas,
+    required this.maxGerar,
   });
+
+  /// Aposta com [k] dezenas = todas as apostas simples contidas nela.
+  double preco(int k) => precoSimples * comb(k, sorteadas);
+
+  /// Chance da faixa principal com [k] dezenas, como "1 em X".
+  int umEmPrincipal(int k) => (combinacoes / comb(k, sorteadas)).round();
 
   int get menorFaixa => faixas.keys.reduce((a, b) => a < b ? a : b);
 
@@ -58,6 +76,9 @@ const megaSena = Loteria(
   minMarcadas: 6,
   maxMarcadas: 20,
   faixas: {6: 'SENA', 5: 'QUINA', 4: 'QUADRA'},
+  precoSimples: 6.00,
+  colunas: 10,
+  maxGerar: 15,
 );
 
 const quina = Loteria(
@@ -68,6 +89,9 @@ const quina = Loteria(
   minMarcadas: 5,
   maxMarcadas: 15,
   faixas: {5: 'QUINA', 4: 'QUADRA', 3: 'TERNO', 2: 'DUQUE'},
+  precoSimples: 3.00,
+  colunas: 10,
+  maxGerar: 15,
 );
 
 const lotofacil = Loteria(
@@ -84,6 +108,9 @@ const lotofacil = Loteria(
     12: '12 PONTOS',
     11: '11 PONTOS',
   },
+  precoSimples: 3.50,
+  colunas: 5,
+  maxGerar: 20,
 );
 
 const loterias = [megaSena, quina, lotofacil];
@@ -105,7 +132,8 @@ class Proximo {
   final int numero;
   final DateTime data;
   final double estimado; // prêmio estimado da faixa principal
-  final double acumulado; // parte do estimado que veio de concursos sem ganhador
+  final double
+  acumulado; // parte do estimado que veio de concursos sem ganhador
   final double especial; // já guardado para o concurso especial do ano
   const Proximo(
     this.numero,
@@ -121,9 +149,8 @@ class Proximo {
     double? valor(Object? v) =>
         v is num && v.isFinite && v >= 0 && v < 1e11 ? v.toDouble() : null;
     final numero = j['numeroConcursoProximo'];
-    final m = RegExp(
-      r'^(\d{2})/(\d{2})/(\d{4})$',
-    ).firstMatch('${j['dataProximoConcurso']}');
+    final m = RegExp(r'^(\d{2})/(\d{2})/(\d{4})$')
+        .firstMatch('${j['dataProximoConcurso']}');
     final estimado = valor(j['valorEstimadoProximoConcurso']);
     if (numero is! int || numero != atual + 1 || m == null) return null;
     if (estimado == null || estimado == 0) return null;

@@ -2,6 +2,8 @@
 /// chance de sair, mas, se sair, o prêmio tende a ser dividido com mais gente.
 library;
 
+import 'loterias.dart';
+
 enum Padrao {
   datas('Só dezenas de 1 a 31 (datas)', 30),
   sequencia('Sequência de números seguidos', 20),
@@ -10,6 +12,8 @@ enum Padrao {
   coluna('Muitas na mesma coluna do volante', 15),
   multiplos5('Muitos múltiplos de 5', 10),
   paridade('Todas pares ou todas ímpares', 10),
+  linhaCheia('Linhas ou colunas inteiras do volante', 15),
+  desequilibrio('Pares e ímpares muito desequilibrados', 10),
   repeteUltimo('Repete o último resultado', 30);
 
   final String descricao;
@@ -26,9 +30,10 @@ class Analise {
   bool get limpo => padroes.isEmpty;
 }
 
-/// Volante: 6 linhas × 10 colunas (1–10, 11–20, …). O 10 fica na coluna 10.
-int linhaDe(int n) => (n - 1) ~/ 10;
-int colunaDe(int n) => (n - 1) % 10;
+/// Volante em linhas de [colunas] números (Mega/Quina: 1–10, 11–20, …;
+/// Lotofácil: 1–5, 6–10, …). O 10 fica na última coluna.
+int linhaDe(int n, [int colunas = 10]) => (n - 1) ~/ colunas;
+int colunaDe(int n, [int colunas = 10]) => (n - 1) % colunas;
 
 int _maiorGrupo(Iterable<int> chaves) {
   final c = <int, int>{};
@@ -55,24 +60,36 @@ bool _ehProgressao(List<int> d) {
   return true;
 }
 
-/// Limites calibrados para 6 dezenas; crescem com apostas maiores para não
-/// marcar quase tudo como "padrão" só porque há mais números no jogo.
-Analise analisar(List<int> dezenas, {List<int>? ultimoResultado}) {
+/// Limites calibrados para a aposta simples; crescem com apostas maiores
+/// para não marcar quase tudo como "padrão" só porque há mais números.
+Analise analisar(
+  List<int> dezenas, {
+  Loteria loteria = megaSena,
+  List<int>? ultimoResultado,
+}) {
   final d = [...dezenas]..sort();
+  if (loteria.id == lotofacil.id) {
+    return _lotofacil(d, ultimoResultado);
+  }
   final k = d.length;
-  final extra = (k - 6) ~/ 2;
+  final c = loteria.colunas;
+  final extra = (k - loteria.sorteadas) ~/ 2;
   final p = <Padrao>{};
 
   if (d.last <= 31) p.add(Padrao.datas);
   if (_maiorSequencia(d) >= 3 + extra) p.add(Padrao.sequencia);
   if (_ehProgressao(d)) p.add(Padrao.progressao);
-  if (_maiorGrupo(d.map(linhaDe)) >= 4 + extra) p.add(Padrao.linha);
-  if (_maiorGrupo(d.map(colunaDe)) >= 4 + extra) p.add(Padrao.coluna);
+  if (_maiorGrupo(d.map((n) => linhaDe(n, c))) >= 4 + extra) {
+    p.add(Padrao.linha);
+  }
+  if (_maiorGrupo(d.map((n) => colunaDe(n, c))) >= 4 + extra) {
+    p.add(Padrao.coluna);
+  }
   if (d.where((n) => n % 5 == 0).length >= 4 + extra) p.add(Padrao.multiplos5);
   final pares = d.where((n) => n.isEven).length;
   if (pares == 0 || pares == k) p.add(Padrao.paridade);
   if (ultimoResultado != null &&
-      d.where(ultimoResultado.contains).length >= 4) {
+      d.where(ultimoResultado.contains).length >= loteria.sorteadas - 2) {
     p.add(Padrao.repeteUltimo);
   }
 
@@ -80,5 +97,39 @@ Analise analisar(List<int> dezenas, {List<int>? ultimoResultado}) {
   final fracDatas = d.where((n) => n <= 31).length / k;
   var score = p.fold<double>(0, (s, x) => s + x.peso);
   score += 30 * fracDatas;
+  return Analise(p, score.clamp(0, 100).round());
+}
+
+/// Lotofácil: marca-se 15 de 25, então sequências, linhas cheias e muitas
+/// dezenas do último resultado são normais. Os limites pegam só a ponta rara,
+/// calibrados simulando 200 mil jogos aleatórios de 15 dezenas:
+/// sequência ≥ 9 (~2,7%), 2+ linhas/colunas inteiras (~7,5%),
+/// ≤ 4 ou ≥ 10 pares (~4,2%), 12+ do último resultado (~1,8%).
+/// "Datas" e "múltiplos de 5" não fazem sentido com números de 1 a 25.
+Analise _lotofacil(List<int> d, List<int>? ultimoResultado) {
+  final extra = d.length - 15;
+  final p = <Padrao>{};
+  if (_maiorSequencia(d) >= 9 + extra) p.add(Padrao.sequencia);
+
+  final linhas = <int, int>{}, colunas = <int, int>{};
+  for (final n in d) {
+    linhas.update(linhaDe(n, 5), (v) => v + 1, ifAbsent: () => 1);
+    colunas.update(colunaDe(n, 5), (v) => v + 1, ifAbsent: () => 1);
+  }
+  final cheias = [
+    ...linhas.values,
+    ...colunas.values,
+  ].where((v) => v == 5).length;
+  if (cheias >= 2 + extra) p.add(Padrao.linhaCheia);
+
+  final pares = d.where((n) => n.isEven).length;
+  if (pares <= 4 + extra ~/ 2 || pares >= 10 + extra ~/ 2) {
+    p.add(Padrao.desequilibrio);
+  }
+  if (ultimoResultado != null &&
+      d.where(ultimoResultado.contains).length >= 12) {
+    p.add(Padrao.repeteUltimo);
+  }
+  final score = p.fold<double>(0, (s, x) => s + x.peso) * 2;
   return Analise(p, score.clamp(0, 100).round());
 }

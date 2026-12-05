@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'historico.dart';
+
 /// Chaves que o app grava no aparelho (SharedPreferences).
 const chaveHistorico = 'historico_v1';
 const chaveCacheConcursos = 'cache_concursos_v1';
@@ -41,7 +43,7 @@ int _jogosGuardados(String? raw) {
 Future<DadosLocais> lerDadosLocais() async {
   final prefs = await SharedPreferences.getInstance();
   return DadosLocais(
-    _tamanhoLista(prefs.getString(chaveHistorico)),
+    totalHistorico(prefs.getString(chaveHistorico)),
     _tamanhoLista(prefs.getString(chaveCacheConcursos)),
     _jogosGuardados(prefs.getString(chaveMeusJogos)),
   );

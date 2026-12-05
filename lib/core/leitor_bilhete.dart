@@ -21,7 +21,7 @@ class BilheteLido {
 
 final _numero = RegExp(r'(?<![\d,.])\d{1,2}(?![\d,.:/])');
 final _rotuloJogo = RegExp(r'^(?:APOSTA|JOGO)\s+(?=[A-J]\s*[).:-]?\s+\d)');
-final _inicioJogo =RegExp(r'^\s*[A-J]\s*[).:-]?\s+\d');
+final _inicioJogo = RegExp(r'^\s*[A-J]\s*[).:-]?\s+\d');
 final _concurso = RegExp(
   r'CONC(?:URSO)?S?\D{0,6}(\d{3,5})(?:\D{1,6}(\d{3,5}))?',
 );

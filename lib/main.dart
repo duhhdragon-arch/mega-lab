@@ -7,6 +7,7 @@ import 'core/dados.dart';
 import 'core/loterias.dart';
 import 'ui/chances_tab.dart';
 import 'ui/conferir_tab.dart';
+import 'ui/estado.dart';
 import 'ui/gerar_tab.dart';
 import 'ui/seguranca_tab.dart';
 import 'ui/simular_tab.dart';
@@ -107,7 +108,7 @@ class _HomeState extends State<Home> {
     await apagarDadosLocais();
     jogoAtual.value = null;
     letraGrande.value = false;
-    loteriaNaTela.value = megaSena; // a aba Conferir volta para a Mega
+    reiniciarEstado(); // as abas voltam para a Mega
     if (!mounted) return;
     setState(() => _geracao++);
     ScaffoldMessenger.of(context)
@@ -116,15 +117,23 @@ class _HomeState extends State<Home> {
 
   @override
   Widget build(BuildContext context) {
-    // Na aba Conferir, o app pega a cor da loteria escolhida; as outras abas
-    // são só da Mega-Sena. AnimatedTheme faz a troca de cor suave.
+    // Nas abas Conferir e Gerar, o app pega a cor da loteria escolhida
+    // nelas; as outras abas são só da Mega-Sena. AnimatedTheme faz a troca
+    // de cor suave.
     final brilho = Theme.of(context).brightness;
-    return ValueListenableBuilder<Loteria>(
-      valueListenable: loteriaNaTela,
-      builder: (context, l, _) => AnimatedTheme(
-        data: temaDe(corDa(_aba == 0 ? l : megaSena), brilho),
-        child: _tela(context),
-      ),
+    return ListenableBuilder(
+      listenable: Listenable.merge([loteriaNaTela, loteriaNoGerar]),
+      builder: (context, _) {
+        final l = switch (_aba) {
+          0 => loteriaNaTela.value,
+          1 => loteriaNoGerar.value,
+          _ => megaSena,
+        };
+        return AnimatedTheme(
+          data: temaDe(corDa(l), brilho),
+          child: _tela(context),
+        );
+      },
     );
   }
 

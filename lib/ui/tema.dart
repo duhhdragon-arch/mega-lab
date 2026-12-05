@@ -10,9 +10,6 @@ Color corDa(Loteria l) => switch (l.id) {
   _ => const Color(0xFFB0198F), // magenta
 };
 
-/// Loteria escolhida na aba Conferir: o app inteiro pega a cor dela.
-final ValueNotifier<Loteria> loteriaNaTela = ValueNotifier(megaSena);
-
 /// Tema do app a partir de uma cor. "fidelity" mantém a cor viva (o padrão
 /// do Material deixa tudo meio acinzentado) e ainda calcula as outras cores
 /// com contraste suficiente para leitura, no claro e no escuro.

@@ -5,7 +5,7 @@ import '../core/meus_jogos.dart';
 import 'bolas.dart';
 import 'formato.dart';
 import 'ler_bilhete.dart';
-import 'tema.dart';
+import 'estado.dart';
 import 'volante.dart';
 import 'voz.dart';
 
@@ -31,17 +31,24 @@ class _ConferirTabState extends State<ConferirTab> {
   @override
   void initState() {
     super.initState();
-    MeusJogos.carregar().then((m) {
-      if (mounted) setState(() => _meus = m);
-    });
+    _lerMeus();
+    meusJogosMudaram.addListener(_lerMeus);
     _buscar();
     _voz.aoTerminar = () {
       if (mounted) setState(() => _falando = false);
     };
   }
 
+  /// Lê os jogos guardados (de novo quando a aba Gerar guarda um).
+  void _lerMeus() {
+    MeusJogos.carregar().then((m) {
+      if (mounted) setState(() => _meus = m);
+    });
+  }
+
   @override
   void dispose() {
+    meusJogosMudaram.removeListener(_lerMeus);
     _voz.parar();
     _voz.dispose();
     super.dispose();
@@ -530,10 +537,7 @@ class _ProximoSorteio extends StatelessWidget {
                 style: tt.bodyMedium?.copyWith(color: texto),
                 textAlign: TextAlign.center,
               ),
-            Divider(
-              height: 24,
-              color: texto.withValues(alpha: 0.3),
-            ),
+            Divider(height: 24, color: texto.withValues(alpha: 0.3)),
             Text(
               fraseChance(loteria),
               style: tt.bodySmall?.copyWith(color: texto),

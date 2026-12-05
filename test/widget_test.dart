@@ -4,6 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mega_lab/core/caixa_api.dart';
 import 'package:mega_lab/core/dados.dart';
 import 'package:mega_lab/core/generator.dart';
+import 'package:mega_lab/core/historico.dart';
+import 'package:mega_lab/core/loterias.dart';
+import 'package:mega_lab/core/meus_jogos.dart';
 import 'package:mega_lab/core/mt19937.dart';
 import 'package:mega_lab/core/odds.dart';
 import 'package:mega_lab/core/patterns.dart';
@@ -70,6 +73,97 @@ void main() {
       for (var i = 0; i < 200; i++) {
         expect(gerarJogo(6).analise.limpo, isTrue);
       }
+    });
+  });
+
+  group('Quina e Lotofácil', () {
+    test('sorteio dentro da faixa de cada loteria', () {
+      for (final l in loterias) {
+        for (var k = l.minMarcadas; k <= l.maxGerar; k++) {
+          final d = sortear(k, loteria: l);
+          expect(d.length, k);
+          expect(d.toSet().length, k);
+          expect(d.every((n) => n >= 1 && n <= l.maior), isTrue);
+        }
+      }
+    });
+    test('preços e chances (tabela da Caixa)', () {
+      expect(megaSena.preco(7), 42);
+      expect(quina.preco(5), 3);
+      expect(quina.preco(6), 18);
+      expect(lotofacil.preco(15), 3.5);
+      expect(lotofacil.preco(16), 56);
+      expect(quina.umEmPrincipal(5), 24040016);
+      expect(lotofacil.umEmPrincipal(15), 3268760);
+      expect(lotofacil.umEmPrincipal(20), 211);
+    });
+    test('padrões da Lotofácil', () {
+      final de1a15 = [for (var i = 1; i <= 15; i++) i];
+      expect(
+        analisar(de1a15, loteria: lotofacil).padroes,
+        containsAll([Padrao.sequencia, Padrao.linhaCheia]),
+      );
+      // 13 ímpares + 2 pares
+      expect(
+        analisar([
+          1, 2, 3, 4, 5, 7, 9, 11, 13, 15, 17, 19, 21, 23, 25, //
+        ], loteria: lotofacil).padroes,
+        contains(Padrao.desequilibrio),
+      );
+      // números de 1 a 25 não contam como "datas" na Lotofácil
+      expect(
+        analisar(de1a15, loteria: lotofacil).padroes,
+        isNot(contains(Padrao.datas)),
+      );
+    });
+    test('Quina usa o volante de 10 colunas', () {
+      expect(
+        analisar([3, 13, 23, 33, 77], loteria: quina).padroes,
+        contains(Padrao.coluna),
+      );
+    });
+    test('filtro calibrado: a maioria dos jogos aleatórios passa', () {
+      final r = Random(11);
+      for (final l in [quina, lotofacil]) {
+        for (var k = l.minMarcadas; k <= l.maxGerar; k++) {
+          var limpos = 0;
+          const n = 4000;
+          for (var i = 0; i < n; i++) {
+            if (analisar(
+              sortear(k, loteria: l, rng: r),
+              loteria: l,
+            ).limpo) {
+              limpos++;
+            }
+          }
+          // Nunca recusa demais; na aposta simples, pega uns 5 a 20%.
+          final faixa = k == l.minMarcadas
+              ? inInclusiveRange(0.80, 0.95)
+              : greaterThanOrEqualTo(0.75);
+          expect(limpos / n, faixa, reason: '${l.nome} com $k dezenas');
+        }
+      }
+    });
+    test('filtro devolve jogo limpo na Lotofácil', () {
+      for (var i = 0; i < 100; i++) {
+        expect(gerarJogo(15, loteria: lotofacil).analise.limpo, isTrue);
+      }
+    });
+    test('histórico: lê o formato antigo e guarda por loteria', () {
+      final h = lerHistorico('[[1,2,3,4,5,6],[1,1,1,1,1,1],"lixo"]');
+      expect(h, {
+        'megasena': [
+          [1, 2, 3, 4, 5, 6],
+        ],
+      });
+      var novo = comNovoJogo(h, quina, [1, 2, 3, 4, 5]);
+      novo = comNovoJogo(novo, quina, [1, 2, 3, 4, 5]); // não repete
+      expect(novo['quina'], [
+        [1, 2, 3, 4, 5],
+      ]);
+      expect(novo['megasena']!.length, 1);
+      expect(lerHistorico('{lixo'), isEmpty);
+      expect(lerHistorico('{"quina":[[1,2,3,4,99]]}')['quina'], isEmpty);
     });
   });
 
@@ -183,9 +277,24 @@ void main() {
     expect(find.text('Marcar um jogo'), findsOneWidget); // abre no Conferir
     await tester.tap(find.text('Gerar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Gerar jogo'));
+    await tester.tap(find.text('Gerar jogo da Mega-Sena'));
     await tester.pump();
     expect(find.textContaining('Popularidade'), findsOneWidget);
+
+    // Lotofácil: 15 dezenas, guarda para conferir.
+    await tester.tap(find.text('Lotofácil'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dezenas: 15  ·  R\$ 3,50'), findsOneWidget);
+    await tester.tap(find.text('Gerar jogo da Lotofácil'));
+    await tester.pump();
+    expect(find.textContaining('1 em 3.268.760'), findsOneWidget);
+    await tester.ensureVisible(find.text('Guardar para conferir'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar para conferir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Guardado na aba Conferir (Lotofácil).'), findsOneWidget);
+    final meus = await MeusJogos.carregar();
+    expect(meus.de(lotofacil).single.length, 15);
     await tester.tap(find.text('Chances'));
     await tester.pumpAndSettle();
     expect(find.text('Chances por aposta'), findsOneWidget);

@@ -6,11 +6,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/dados.dart';
 import '../core/generator.dart';
-import '../core/odds.dart';
+import '../core/historico.dart';
+import '../core/loterias.dart';
+import '../core/meus_jogos.dart';
 import 'bolas.dart';
+import 'estado.dart';
 import 'formato.dart';
 
 class GerarTab extends StatefulWidget {
+  /// Último jogo da Mega gerado, para a aba Simular (que é só da Mega).
   final ValueNotifier<List<int>?> jogoAtual;
   const GerarTab({super.key, required this.jogoAtual});
   @override
@@ -18,11 +22,12 @@ class GerarTab extends StatefulWidget {
 }
 
 class _GerarTabState extends State<GerarTab> {
-  static const _histKey = chaveHistorico;
-  var _k = 6;
+  Loteria _l = megaSena;
+  var _k = megaSena.minMarcadas;
   var _filtrar = true;
   JogoGerado? _jogo;
-  List<List<int>> _historico = [];
+  Map<String, List<List<int>>> _historico = {};
+  final _guardados = <String>{}; // jogos já guardados nesta sessão
 
   @override
   void initState() {
@@ -32,24 +37,28 @@ class _GerarTabState extends State<GerarTab> {
 
   Future<void> _carregar() async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_histKey);
-    if (raw == null || !mounted) return;
-    setState(
-      () => _historico = (jsonDecode(raw) as List)
-          .map((e) => (e as List).cast<int>())
-          .toList(),
-    );
+    final h = lerHistorico(prefs.getString(chaveHistorico));
+    if (mounted) setState(() => _historico = h);
+  }
+
+  void _trocarLoteria(Loteria l) {
+    loteriaNoGerar.value = l;
+    setState(() {
+      _l = l;
+      _k = l.minMarcadas;
+      _jogo = null;
+    });
   }
 
   Future<void> _gerar() async {
-    final j = gerarJogo(_k, filtrar: _filtrar);
+    final j = gerarJogo(_k, loteria: _l, filtrar: _filtrar);
     setState(() {
       _jogo = j;
-      _historico = [j.dezenas, ..._historico].take(20).toList();
+      _historico = comNovoJogo(_historico, _l, j.dezenas);
     });
-    widget.jogoAtual.value = j.dezenas;
+    if (_l == megaSena) widget.jogoAtual.value = j.dezenas;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_histKey, jsonEncode(_historico));
+    await prefs.setString(chaveHistorico, jsonEncode(_historico));
   }
 
   void _copiar(List<int> d) {
@@ -58,19 +67,50 @@ class _GerarTabState extends State<GerarTab> {
         .showSnackBar(const SnackBar(content: Text('Jogo copiado')));
   }
 
+  /// Manda o jogo para a aba Conferir: depois do sorteio, é só abrir lá.
+  Future<void> _guardar(Loteria l, List<int> d) async {
+    final meus = await MeusJogos.carregar();
+    final novos = await meus.adicionar(l, [d]);
+    meusJogosMudaram.value++;
+    if (!mounted) return;
+    setState(() => _guardados.add('${l.id}:${d.join(',')}'));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          novos > 0
+              ? 'Guardado na aba Conferir (${l.nome}).'
+              : 'Esse jogo já estava na aba Conferir.',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final j = _jogo;
+    final hist = _historico[_l.id] ?? const <List<int>>[];
+    final passos = _l.maxGerar - _l.minMarcadas;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text('Dezenas: $_k  ·  ${reais(preco(_k))}', style: tt.titleMedium),
+        SegmentedButton<Loteria>(
+          segments: [
+            for (final l in loterias)
+              ButtonSegment(value: l, label: Text(l.nome)),
+          ],
+          selected: {_l},
+          showSelectedIcon: false,
+          onSelectionChanged: (s) => _trocarLoteria(s.first),
+        ),
+        const SizedBox(height: 16),
+        Text('Dezenas: $_k  ·  ${reais(_l.preco(_k))}', style: tt.titleMedium),
         Slider(
           value: _k.toDouble(),
-          min: 6,
-          max: 15,
-          divisions: 9,
+          min: _l.minMarcadas.toDouble(),
+          max: _l.maxGerar.toDouble(),
+          divisions: passos,
           label: '$_k',
           onChanged: (v) => setState(() => _k = v.round()),
         ),
@@ -85,27 +125,19 @@ class _GerarTabState extends State<GerarTab> {
         ),
         const SizedBox(height: 8),
         FilledButton.icon(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           onPressed: _gerar,
           icon: const Icon(Icons.casino),
-          label: const Text('Gerar jogo'),
+          label: Text('Gerar jogo da ${_l.nome}'),
         ),
         if (j != null) ...[
           const SizedBox(height: 24),
-          Bolas(j.dezenas),
+          Bolas(j.dezenas, tamanho: j.dezenas.length > 10 ? 38 : 44),
           const SizedBox(height: 12),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                'Popularidade: ${j.analise.popularidade}/100',
-                style: tt.titleSmall,
-              ),
-              IconButton(
-                tooltip: 'Copiar',
-                onPressed: () => _copiar(j.dezenas),
-                icon: const Icon(Icons.copy),
-              ),
-            ],
+          Text(
+            'Popularidade: ${j.analise.popularidade}/100',
+            style: tt.titleSmall,
+            textAlign: TextAlign.center,
           ),
           Text(
             j.analise.limpo
@@ -119,26 +151,65 @@ class _GerarTabState extends State<GerarTab> {
               textAlign: TextAlign.center,
               style: tt.bodySmall,
             ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
           Text(
-            'Chance de sena: 1 em ${inteiro(umEm(probAcertos(_jogo!.dezenas.length, 6)))}',
+            'Chance do prêmio principal: '
+            '1 em ${inteiro(j.loteria.umEmPrincipal(j.dezenas.length))}',
             textAlign: TextAlign.center,
             style: tt.bodySmall,
           ),
+          const SizedBox(height: 12),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton.tonalIcon(
+                onPressed:
+                    _guardados.contains(
+                      '${j.loteria.id}:${j.dezenas.join(',')}',
+                    )
+                    ? null
+                    : () => _guardar(j.loteria, j.dezenas),
+                icon: const Icon(Icons.bookmark_add_outlined),
+                label: const Text('Guardar para conferir'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _copiar(j.dezenas),
+                icon: const Icon(Icons.copy),
+                label: const Text('Copiar'),
+              ),
+            ],
+          ),
         ],
-        if (_historico.isNotEmpty) ...[
+        if (hist.isNotEmpty) ...[
           const Divider(height: 32),
-          Text('Últimos jogos', style: tt.titleMedium),
-          for (final h in _historico)
+          Text('Últimos jogos da ${_l.nome}', style: tt.titleMedium),
+          for (final h in hist)
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,
               title: Text(jogoTexto(h)),
-              trailing: IconButton(
-                icon: const Icon(Icons.copy, size: 18),
-                onPressed: () => _copiar(h),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Guardar para conferir',
+                    icon: Icon(
+                      Icons.bookmark_add_outlined,
+                      size: 20,
+                      color: cs.primary,
+                    ),
+                    onPressed: () => _guardar(_l, h),
+                  ),
+                  IconButton(
+                    tooltip: 'Copiar',
+                    icon: const Icon(Icons.copy, size: 18),
+                    onPressed: () => _copiar(h),
+                  ),
+                ],
               ),
-              onTap: () => widget.jogoAtual.value = h,
+              onTap: _l == megaSena ? () => widget.jogoAtual.value = h : null,
             ),
         ],
       ],
