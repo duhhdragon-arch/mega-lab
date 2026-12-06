@@ -1,6 +1,8 @@
 # Mega Lab
 
 [![Testes](https://github.com/duhhdragon-arch/mega-lab/actions/workflows/testes.yml/badge.svg)](https://github.com/duhhdragon-arch/mega-lab/actions/workflows/testes.yml)
+[![CodeQL](https://github.com/duhhdragon-arch/mega-lab/actions/workflows/codeql.yml/badge.svg)](https://github.com/duhhdragon-arch/mega-lab/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/duhhdragon-arch/mega-lab/badge)](https://scorecard.dev/viewer/?uri=github.com/duhhdragon-arch/mega-lab)
 
 App Flutter que gera jogos da Mega-Sena com **aleatoriedade criptográfica**, evita padrões populares e mostra as **chances reais**. É um projeto educacional: loteria tem valor esperado negativo.
 
