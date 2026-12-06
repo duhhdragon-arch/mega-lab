@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -29,11 +31,25 @@ android {
         versionName = flutter.versionName
     }
 
+    // Chave de release FORA do repositório (~/chaves-android), com a senha
+    // no .properties ao lado dela. Sem o arquivo (CI, outro computador), o
+    // release sai sem assinatura, de propósito: nunca com a chave de debug.
+    val chaveRelease = File(System.getProperty("user.home"), "chaves-android/mega_lab.properties")
+    signingConfigs {
+        if (chaveRelease.isFile) {
+            val p = Properties().apply { chaveRelease.inputStream().use { load(it) } }
+            create("release") {
+                storeFile = file(p.getProperty("storeFile"))
+                storePassword = p.getProperty("storePassword")
+                keyAlias = p.getProperty("keyAlias")
+                keyPassword = p.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 }
