@@ -29,16 +29,39 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        linguagem: [java-kotlin, actions]
+        include:
+          - linguagem: actions
+            modo: none # lê os YAML direto
+          - linguagem: java-kotlin
+            modo: manual # Kotlin só é lido acompanhando a compilação
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      - if: matrix.modo == 'manual'
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.50.2
+          cache: true
+
+      - if: matrix.modo == 'manual'
+        run: flutter pub get
+
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.linguagem }}
-          build-mode: none # lê o código sem compilar (não precisa do Flutter)
+          build-mode: ${{ matrix.modo }}
+
+      - if: matrix.modo == 'manual'
+        name: Compilar o app Android
+        # Gradle sem daemon: o CodeQL precisa ver o compilador Kotlin rodando.
+        env:
+          GRADLE_OPTS: -Dorg.gradle.daemon=false
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          flutter build apk --debug --target-platform android-arm64
 
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
