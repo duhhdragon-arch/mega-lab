@@ -9,9 +9,11 @@ import '../core/generator.dart';
 import '../core/historico.dart';
 import '../core/loterias.dart';
 import '../core/meus_jogos.dart';
+import 'bolao_tela.dart';
 import 'bolas.dart';
 import 'estado.dart';
 import 'formato.dart';
+import 'pecas.dart';
 
 class GerarTab extends StatefulWidget {
   /// Último jogo da Mega gerado, para a aba Simular (que é só da Mega).
@@ -92,126 +94,149 @@ class _GerarTabState extends State<GerarTab> {
     final j = _jogo;
     final hist = _historico[_l.id] ?? const <List<int>>[];
     final passos = _l.maxGerar - _l.minMarcadas;
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return Pagina(
       children: [
-        SegmentedButton<Loteria>(
-          segments: [
-            for (final l in loterias)
-              ButtonSegment(value: l, label: Text(l.nome)),
-          ],
-          selected: {_l},
-          showSelectedIcon: false,
-          onSelectionChanged: (s) => _trocarLoteria(s.first),
-        ),
-        const SizedBox(height: 16),
-        Text('Dezenas: $_k  ·  ${reais(_l.preco(_k))}', style: tt.titleMedium),
-        Slider(
-          value: _k.toDouble(),
-          min: _l.minMarcadas.toDouble(),
-          max: _l.maxGerar.toDouble(),
-          divisions: passos,
-          label: '$_k',
-          onChanged: (v) => setState(() => _k = v.round()),
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Evitar padrões populares'),
-          subtitle: const Text(
-            'Não aumenta a chance de ganhar, mas reduz a chance de dividir o prêmio.',
-          ),
-          value: _filtrar,
-          onChanged: (v) => setState(() => _filtrar = v),
-        ),
-        const SizedBox(height: 8),
-        FilledButton.icon(
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          onPressed: _gerar,
-          icon: const Icon(Icons.casino),
-          label: Text('Gerar jogo da ${_l.nome}'),
-        ),
-        if (j != null) ...[
-          const SizedBox(height: 24),
-          Bolas(j.dezenas, tamanho: j.dezenas.length > 10 ? 38 : 44),
-          const SizedBox(height: 12),
-          Text(
-            'Popularidade: ${j.analise.popularidade}/100',
-            style: tt.titleSmall,
-            textAlign: TextAlign.center,
-          ),
-          Text(
-            j.analise.limpo
-                ? 'Nenhum padrão popular encontrado.'
-                : 'Padrões: ${j.analise.padroes.map((p) => p.descricao).join('; ')}',
-            textAlign: TextAlign.center,
-          ),
-          if (_filtrar && j.tentativas > 1)
-            Text(
-              '${j.tentativas - 1} jogo(s) descartado(s) pelo filtro.',
-              textAlign: TextAlign.center,
-              style: tt.bodySmall,
-            ),
-          const SizedBox(height: 4),
-          Text(
-            'Chance do prêmio principal: '
-            '1 em ${inteiro(j.loteria.umEmPrincipal(j.dezenas.length))}',
-            textAlign: TextAlign.center,
-            style: tt.bodySmall,
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
+        EscolhaLoteria(_l, _trocarLoteria),
+        if (j != null)
+          Quadro(
             children: [
-              FilledButton.tonalIcon(
-                onPressed:
-                    _guardados.contains(
-                      '${j.loteria.id}:${j.dezenas.join(',')}',
-                    )
-                    ? null
-                    : () => _guardar(j.loteria, j.dezenas),
-                icon: const Icon(Icons.bookmark_add_outlined),
-                label: const Text('Guardar para conferir'),
+              // Cada jogo novo entra crescendo, como bola que cai do globo.
+              TweenAnimationBuilder<double>(
+                key: ObjectKey(j),
+                tween: Tween(begin: 0.8, end: 1),
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 350),
+                curve: Curves.easeOutBack,
+                builder: (_, v, filho) =>
+                    Transform.scale(scale: v, child: filho),
+                child: Bolas(
+                  j.dezenas,
+                  tamanho: j.dezenas.length > 10 ? 38 : 44,
+                ),
               ),
-              OutlinedButton.icon(
-                onPressed: () => _copiar(j.dezenas),
-                icon: const Icon(Icons.copy),
-                label: const Text('Copiar'),
+              const SizedBox(height: 16),
+              Text(
+                'Popularidade: ${j.analise.popularidade}/100',
+                style: tt.titleSmall,
+                textAlign: TextAlign.center,
               ),
-            ],
-          ),
-        ],
-        if (hist.isNotEmpty) ...[
-          const Divider(height: 32),
-          Text('Últimos jogos da ${_l.nome}', style: tt.titleMedium),
-          for (final h in hist)
-            ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              title: Text(jogoTexto(h)),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
+              Text(
+                j.analise.limpo
+                    ? 'Nenhum padrão popular encontrado.'
+                    : 'Padrões: ${j.analise.padroes.map((p) => p.descricao).join('; ')}',
+                textAlign: TextAlign.center,
+              ),
+              if (_filtrar && j.tentativas > 1)
+                Text(
+                  '${j.tentativas - 1} jogo(s) descartado(s) pelo filtro.',
+                  textAlign: TextAlign.center,
+                  style: tt.bodySmall,
+                ),
+              const SizedBox(height: 4),
+              Text(
+                'Chance do prêmio principal: '
+                '1 em ${inteiro(j.loteria.umEmPrincipal(j.dezenas.length))}',
+                textAlign: TextAlign.center,
+                style: tt.bodySmall,
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  IconButton(
-                    tooltip: 'Guardar para conferir',
-                    icon: Icon(
-                      Icons.bookmark_add_outlined,
-                      size: 20,
-                      color: cs.primary,
-                    ),
-                    onPressed: () => _guardar(_l, h),
+                  FilledButton.tonalIcon(
+                    onPressed:
+                        _guardados.contains(
+                          '${j.loteria.id}:${j.dezenas.join(',')}',
+                        )
+                        ? null
+                        : () => _guardar(j.loteria, j.dezenas),
+                    icon: const Icon(Icons.bookmark_add_outlined),
+                    label: const Text('Guardar para conferir'),
                   ),
-                  IconButton(
-                    tooltip: 'Copiar',
-                    icon: const Icon(Icons.copy, size: 18),
-                    onPressed: () => _copiar(h),
+                  OutlinedButton.icon(
+                    onPressed: () => _copiar(j.dezenas),
+                    icon: const Icon(Icons.copy),
+                    label: const Text('Copiar'),
                   ),
                 ],
               ),
-              onTap: _l == megaSena ? () => widget.jogoAtual.value = h : null,
+            ],
+          ),
+        Quadro(
+          children: [
+            Text(
+              'Dezenas: $_k  ·  ${reais(_l.preco(_k))}',
+              style: tt.titleMedium,
             ),
-        ],
+            Slider(
+              value: _k.toDouble(),
+              min: _l.minMarcadas.toDouble(),
+              max: _l.maxGerar.toDouble(),
+              divisions: passos,
+              label: '$_k',
+              onChanged: (v) => setState(() => _k = v.round()),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Evitar padrões populares'),
+              subtitle: const Text(
+                'Não aumenta a chance de ganhar, mas reduz a chance de dividir o prêmio.',
+              ),
+              value: _filtrar,
+              onChanged: (v) => setState(() => _filtrar = v),
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: _gerar,
+              icon: const Icon(Icons.casino),
+              label: Text('Gerar jogo da ${_l.nome}'),
+            ),
+          ],
+        ),
+        Atalho(
+          icone: Icons.groups,
+          titulo: 'Bolão',
+          texto: 'Jogos, cotas e um código que prova que a lista não mudou.',
+          onTap: () => abrir<void>(context, const BolaoTela()),
+        ),
+        if (hist.isNotEmpty)
+          Quadro(
+            titulo: 'Últimos jogos da ${_l.nome}',
+            icone: Icons.history,
+            children: [
+              for (final h in hist)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(jogoTexto(h)),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Guardar para conferir',
+                        icon: Icon(
+                          Icons.bookmark_add_outlined,
+                          size: 20,
+                          color: cs.primary,
+                        ),
+                        onPressed: () => _guardar(_l, h),
+                      ),
+                      IconButton(
+                        tooltip: 'Copiar',
+                        icon: const Icon(Icons.copy, size: 18),
+                        onPressed: () => _copiar(h),
+                      ),
+                    ],
+                  ),
+                  onTap: _l == megaSena
+                      ? () => widget.jogoAtual.value = h
+                      : null,
+                ),
+            ],
+          ),
       ],
     );
   }

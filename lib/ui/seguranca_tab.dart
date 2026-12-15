@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../core/mt19937.dart';
 import 'bolas.dart';
+import 'golpes_tela.dart';
+import 'honestidade_tela.dart';
+import 'pecas.dart';
 
 /// Demonstração: por que o app usa Random.secure() e não um gerador comum.
 class SegurancaTab extends StatefulWidget {
@@ -32,49 +35,74 @@ class _SegurancaTabState extends State<SegurancaTab> {
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return Pagina(
       children: [
-        Text('Por que "aleatório comum" não serve', style: tt.titleMedium),
-        const SizedBox(height: 8),
-        const Text(
-          'Geradores comuns, como o Mersenne Twister do random do Python, são '
-          'rápidos e bons para jogos e simulações, mas são previsíveis: '
-          'quem observa 624 saídas reconstrói o estado interno e prevê todas as próximas, '
-          'sem saber a semente.\n\n'
-          'Toque no botão: um gerador com semente secreta solta 624 números, '
-          'o "atacante" clona o gerador e prevê os próximos jogos.',
+        Atalho(
+          icone: Icons.phishing,
+          titulo: 'Golpe ou verdade?',
+          texto: 'Oito situações para treinar o olho contra golpes.',
+          onTap: () => abrir<void>(context, const GolpesTela()),
         ),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: _atacar,
-          icon: const Icon(Icons.bug_report_outlined),
-          label: const Text('Rodar o ataque'),
+        Atalho(
+          icone: Icons.bar_chart,
+          titulo: 'O sorteio é honesto?',
+          texto: 'Teste estatístico nos concursos da Mega-Sena.',
+          onTap: () => abrir<void>(context, const HonestidadeTela()),
         ),
-        if (_reais != null) ...[
-          const SizedBox(height: 16),
-          for (var i = 0; i < 3; i++) ...[
-            Text('Jogo ${i + 1}: gerado × previsto', style: tt.titleSmall),
-            const SizedBox(height: 4),
-            Bolas(_reais![i], tamanho: 32),
-            const SizedBox(height: 4),
-            Bolas(_previstos![i], destaque: _reais![i].toSet(), tamanho: 32),
-            const SizedBox(height: 12),
+        Quadro(
+          titulo: 'Por que "aleatório comum" não serve',
+          icone: Icons.bug_report_outlined,
+          children: [
+            const Text(
+              'Geradores comuns, como o Mersenne Twister do random do Python, são '
+              'rápidos e bons para jogos e simulações, mas são previsíveis: '
+              'quem observa 624 saídas reconstrói o estado interno e prevê todas as próximas, '
+              'sem saber a semente.\n\n'
+              'Toque no botão: um gerador com semente secreta solta 624 números, '
+              'o "atacante" clona o gerador e prevê os próximos jogos.',
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: _atacar,
+              icon: const Icon(Icons.bug_report_outlined),
+              label: const Text('Rodar o ataque'),
+            ),
+            if (_reais != null) ...[
+              const SizedBox(height: 16),
+              for (var i = 0; i < 3; i++) ...[
+                Text('Jogo ${i + 1}: gerado × previsto', style: tt.titleSmall),
+                const SizedBox(height: 4),
+                Bolas(_reais![i], tamanho: 32),
+                const SizedBox(height: 4),
+                Bolas(
+                  _previstos![i],
+                  destaque: _reais![i].toSet(),
+                  tamanho: 32,
+                ),
+                const SizedBox(height: 12),
+              ],
+              Text(
+                _listaIgual()
+                    ? 'Previsão 100% correta. Por isso o Mega Lab usa Random.secure(), '
+                          'que vem do gerador criptográfico do sistema operacional.'
+                    : 'Previsão falhou (não deveria acontecer).',
+                style: tt.titleSmall,
+              ),
+            ],
           ],
-          Text(
-            _listaIgual()
-                ? 'Previsão 100% correta. Por isso o Mega Lab usa Random.secure(), '
-                      'que vem do gerador criptográfico do sistema operacional.'
-                : 'Previsão falhou (não deveria acontecer).',
-            style: tt.titleSmall,
-          ),
-        ],
-        const Divider(height: 32),
-        Text('Para aprender mais', style: tt.titleSmall),
-        const Text(
-          '• CWE-338: uso de gerador pseudoaleatório fraco\n'
-          '• "Mersenne Twister state recovery" / untempering\n'
-          '• Python: módulo secrets × random  ·  Dart: Random.secure()',
+        ),
+        const Quadro(
+          titulo: 'Para aprender mais',
+          icone: Icons.school_outlined,
+          children: [
+            Text(
+              '• CWE-338: uso de gerador pseudoaleatório fraco\n'
+              '• "Mersenne Twister state recovery" / untempering\n'
+              '• Python: módulo secrets × random  ·  Dart: Random.secure()\n'
+              '• Bolão: "commitment scheme" (commit-reveal) e SHA-256\n'
+              '• OWASP Threat Modeling Cheat Sheet',
+            ),
+          ],
         ),
       ],
     );

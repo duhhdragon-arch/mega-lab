@@ -5,8 +5,10 @@ import '../core/meus_jogos.dart';
 import 'avisos.dart';
 import 'bolas.dart';
 import 'formato.dart';
+import 'golpes_tela.dart';
 import 'ler_bilhete.dart';
 import 'estado.dart';
+import 'pecas.dart';
 import 'volante.dart';
 import 'voz.dart';
 
@@ -240,19 +242,9 @@ class _ConferirTabState extends State<ConferirTab> {
     final premiados = confs.where((c) => c.ganhou).length;
     final ultimo = _ultimo[_l.id];
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return Pagina(
       children: [
-        SegmentedButton<Loteria>(
-          segments: [
-            for (final l in loterias)
-              ButtonSegment(value: l, label: Text(l.nome)),
-          ],
-          selected: {_l},
-          showSelectedIcon: false,
-          onSelectionChanged: (s) => _trocarLoteria(s.first),
-        ),
-        const SizedBox(height: 16),
+        EscolhaLoteria(_l, _trocarLoteria),
 
         // Resultado do concurso
         Card(
@@ -382,8 +374,8 @@ class _ConferirTabState extends State<ConferirTab> {
             decoration: BoxDecoration(
               color: premiados > 0
                   ? cs.tertiaryContainer
-                  : cs.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(16),
+                  : cs.secondaryContainer,
+              borderRadius: BorderRadius.circular(24),
             ),
             child: Column(
               children: [
@@ -534,20 +526,19 @@ class _ProximoSorteio extends StatelessWidget {
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    // Degradê entre duas cores de mesma claridade (no Material 3, primary e
-    // tertiary; ou as versões "container", mais escuras, no tema escuro):
-    // o texto calculado para a primeira fica legível no quadro todo.
+    // O degradê se afasta da cor do texto (escurece sob texto claro, clareia
+    // sob texto escuro): o contraste só melhora ao longo do quadro.
     final escuro = Theme.of(context).brightness == Brightness.dark;
     final inicio = escuro ? cs.primaryContainer : cs.primary;
-    final fim = escuro ? cs.tertiaryContainer : cs.tertiary;
     final texto = escuro ? cs.onPrimaryContainer : cs.onPrimary;
+    final fim = texto.computeLuminance() > 0.4 ? Colors.black : Colors.white;
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [inicio, Color.lerp(inicio, fim, 0.4)!],
+          colors: [inicio, Color.lerp(inicio, fim, 0.25)!],
         ),
         boxShadow: [
           BoxShadow(
@@ -634,6 +625,7 @@ class _CartaoJogo extends StatelessWidget {
     // Faixa ganha sem valor publicado (ninguém mais ganhou, ou ainda em apuração).
     final semValor = c.premios.keys.any((f) => (premio[f] ?? 0) == 0);
     return Card(
+      margin: const EdgeInsets.only(bottom: 12),
       color: c.ganhou ? cs.tertiaryContainer : null,
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -703,6 +695,7 @@ class _Golpes extends StatelessWidget {
     );
     return Card(
       child: ExpansionTile(
+        shape: const Border(),
         leading: const Icon(Icons.shield_outlined),
         title: const Text('Cuidado com golpes'),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -728,6 +721,12 @@ class _Golpes extends StatelessWidget {
             'Este app só confere. Ele não é da Caixa e não paga prêmio. '
             'O resultado oficial está em loterias.caixa.gov.br.',
           ),
+          FilledButton.tonalIcon(
+            onPressed: () => abrir<void>(context, const GolpesTela()),
+            icon: const Icon(Icons.phishing),
+            label: const Text('Treinar: golpe ou verdade?'),
+          ),
+          const SizedBox(height: 8),
         ],
       ),
     );

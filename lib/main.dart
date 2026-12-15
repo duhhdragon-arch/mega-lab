@@ -73,6 +73,14 @@ class _HomeState extends State<Home> {
   /// Muda ao apagar os dados: as abas são recriadas do zero.
   var _geracao = 0;
 
+  static const _abas = [
+    (Icons.fact_check_outlined, Icons.fact_check, 'Conferir'),
+    (Icons.casino_outlined, Icons.casino, 'Gerar'),
+    (Icons.history, Icons.history, 'Simular'),
+    (Icons.percent, Icons.percent, 'Chances'),
+    (Icons.shield_outlined, Icons.shield, 'Segurança'),
+  ];
+
   Future<void> _apagarDados() async {
     final d = await lerDadosLocais();
     if (!mounted) return;
@@ -87,7 +95,8 @@ class _HomeState extends State<Home> {
               : 'Vai apagar:\n'
                     '• ${d.jogos} jogo(s) do histórico\n'
                     '• ${d.concursos} concurso(s) da Caixa guardados\n'
-                    '• ${d.conferir} jogo(s) guardado(s) para conferir\n\n'
+                    '• ${d.conferir} jogo(s) guardado(s) para conferir\n'
+                    '• ${d.boloes} bolão(ões), com o segredo de cada um\n\n'
                     'Os concursos são baixados de novo na próxima simulação. '
                     'Não dá para desfazer.',
         ),
@@ -138,6 +147,8 @@ class _HomeState extends State<Home> {
   }
 
   Widget _tela(BuildContext context) {
+    // Janela larga (Windows, tablet): o menu vai para o lado.
+    final larga = MediaQuery.sizeOf(context).width >= 840;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Mega Lab'),
@@ -171,39 +182,56 @@ class _HomeState extends State<Home> {
           ),
         ],
       ),
+      // O Row existe nos dois formatos, para as abas não perderem o estado
+      // quando a janela muda de tamanho.
       body: SafeArea(
-        child: IndexedStack(
-          key: ValueKey(_geracao),
-          index: _aba,
+        child: Row(
           children: [
-            const ConferirTab(),
-            GerarTab(jogoAtual: jogoAtual),
-            SimularTab(jogoAtual: jogoAtual),
-            const ChancesTab(),
-            const SegurancaTab(),
+            if (larga)
+              NavigationRail(
+                selectedIndex: _aba,
+                onDestinationSelected: (i) => setState(() => _aba = i),
+                labelType: NavigationRailLabelType.all,
+                destinations: [
+                  for (final (icone, cheio, nome) in _abas)
+                    NavigationRailDestination(
+                      icon: Icon(icone),
+                      selectedIcon: Icon(cheio),
+                      label: Text(nome),
+                    ),
+                ],
+              ),
+            Expanded(
+              key: const ValueKey('abas'),
+              child: IndexedStack(
+                key: ValueKey(_geracao),
+                index: _aba,
+                children: [
+                  const ConferirTab(),
+                  GerarTab(jogoAtual: jogoAtual),
+                  SimularTab(jogoAtual: jogoAtual),
+                  const ChancesTab(),
+                  const SegurancaTab(),
+                ],
+              ),
+            ),
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _aba,
-        onDestinationSelected: (i) => setState(() => _aba = i),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.fact_check_outlined),
-            label: 'Conferir',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.casino_outlined),
-            label: 'Gerar',
-          ),
-          NavigationDestination(icon: Icon(Icons.history), label: 'Simular'),
-          NavigationDestination(icon: Icon(Icons.percent), label: 'Chances'),
-          NavigationDestination(
-            icon: Icon(Icons.shield_outlined),
-            label: 'Segurança',
-          ),
-        ],
-      ),
+      bottomNavigationBar: larga
+          ? null
+          : NavigationBar(
+              selectedIndex: _aba,
+              onDestinationSelected: (i) => setState(() => _aba = i),
+              destinations: [
+                for (final (icone, cheio, nome) in _abas)
+                  NavigationDestination(
+                    icon: Icon(icone),
+                    selectedIcon: Icon(cheio),
+                    label: nome,
+                  ),
+              ],
+            ),
     );
   }
 }

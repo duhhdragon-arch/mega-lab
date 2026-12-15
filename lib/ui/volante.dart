@@ -77,7 +77,6 @@ class _VolanteState extends State<_Volante> {
                 style: tt.titleLarge,
                 decoration: const InputDecoration(
                   labelText: 'Digite as dezenas (ou toque nelas abaixo)',
-                  border: OutlineInputBorder(),
                 ),
               ),
             ),
