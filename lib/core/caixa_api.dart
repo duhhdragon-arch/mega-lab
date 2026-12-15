@@ -88,8 +88,23 @@ class CaixaApi {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_cacheKey);
     if (raw == null) return {};
-    final lista = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
-    return {for (final j in lista) j['n'] as int: Concurso.fromJson(j)};
+    final cache = <int, Concurso>{};
+    try {
+      for (final j in jsonDecode(raw) as List) {
+        try {
+          final c = Concurso.fromJson(j as Map<String, dynamic>);
+          final d = c.dezenas.toSet();
+          if (d.length == 6 && d.every((n) => n >= 1 && n <= 60)) {
+            cache[c.numero] = c;
+          }
+        } catch (_) {
+          // concurso estragado: baixa de novo
+        }
+      }
+    } catch (_) {
+      // arquivo corrompido: começa do zero
+    }
+    return cache;
   }
 
   Future<void> _salvarCache(Map<int, Concurso> c) async {
