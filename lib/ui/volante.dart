@@ -66,114 +66,123 @@ class _VolanteState extends State<_Volante> {
     return Scaffold(
       appBar: AppBar(title: Text('Marcar jogo · ${l.nome}')),
       body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-              child: TextField(
-                controller: _campo,
-                onChanged: _digitado,
-                keyboardType: TextInputType.number,
-                style: tt.titleLarge,
-                decoration: const InputDecoration(
-                  labelText: 'Digite as dezenas (ou toque nelas abaixo)',
+        child: Center(
+          child: ConstrainedBox(
+            // 10 dezenas por linha, como no papel, mesmo em janela larga.
+            constraints: const BoxConstraints(maxWidth: 732),
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: TextField(
+                    controller: _campo,
+                    onChanged: _digitado,
+                    keyboardType: TextInputType.number,
+                    style: tt.titleLarge,
+                    decoration: const InputDecoration(
+                      labelText: 'Digite as dezenas (ou toque nelas abaixo)',
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  // Botão o maior possível, sem passar de 64 px.
-                  final lado = ((box.maxWidth - 32) / colunas - 6).clamp(
-                    30.0,
-                    64.0,
-                  );
-                  return SingleChildScrollView(
-                    padding: const EdgeInsets.all(16),
-                    child: Center(
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (var n = 1; n <= l.maior; n++)
-                            SizedBox(
-                              width: lado,
-                              height: lado,
-                              child: Material(
-                                color: _marcadas.contains(n)
-                                    ? cs.primary
-                                    : cs.surfaceContainerHighest,
-                                shape: const CircleBorder(),
-                                child: InkWell(
-                                  customBorder: const CircleBorder(),
-                                  onTap: () => _tocar(n),
-                                  child: Center(
-                                    child: Text(
-                                      dezena(n),
-                                      style: TextStyle(
-                                        fontSize: lado * 0.36,
-                                        fontWeight: FontWeight.bold,
-                                        color: _marcadas.contains(n)
-                                            ? cs.onPrimary
-                                            : cs.onSurface,
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, box) {
+                      // Botão o maior possível, sem passar de 64 px.
+                      final lado = ((box.maxWidth - 32) / colunas - 6).clamp(
+                        30.0,
+                        64.0,
+                      );
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.all(16),
+                        child: Center(
+                          child: SizedBox(
+                            width: colunas * (lado + 6),
+                            child: Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                for (var n = 1; n <= l.maior; n++)
+                                  SizedBox(
+                                    width: lado,
+                                    height: lado,
+                                    child: Material(
+                                      color: _marcadas.contains(n)
+                                          ? cs.primary
+                                          : cs.surfaceContainerHighest,
+                                      shape: const CircleBorder(),
+                                      child: InkWell(
+                                        customBorder: const CircleBorder(),
+                                        onTap: () => _tocar(n),
+                                        child: Center(
+                                          child: Text(
+                                            dezena(n),
+                                            style: TextStyle(
+                                              fontSize: lado * 0.36,
+                                              fontWeight: FontWeight.bold,
+                                              color: _marcadas.contains(n)
+                                                  ? cs.onPrimary
+                                                  : cs.onSurface,
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              ),
+                              ],
                             ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  Text(
-                    'Marcadas: ${_marcadas.length}  '
-                    '(de ${l.minMarcadas} a ${l.maxMarcadas})',
-                    style: tt.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: _marcadas.isEmpty
-                              ? null
-                              : () => setState(() {
-                                  _marcadas.clear();
-                                  _campo.clear();
-                                }),
-                          child: const Text('Limpar'),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        flex: 2,
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size.fromHeight(52),
                           ),
-                          onPressed: valido
-                              ? () => Navigator.pop(
-                                  context,
-                                  validarJogo(l, _marcadas),
-                                )
-                              : null,
-                          child: const Text('Pronto'),
                         ),
+                      );
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    children: [
+                      Text(
+                        'Marcadas: ${_marcadas.length}  '
+                        '(de ${l.minMarcadas} a ${l.maxMarcadas})',
+                        style: tt.titleMedium,
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: _marcadas.isEmpty
+                                  ? null
+                                  : () => setState(() {
+                                      _marcadas.clear();
+                                      _campo.clear();
+                                    }),
+                              child: const Text('Limpar'),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 2,
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(52),
+                              ),
+                              onPressed: valido
+                                  ? () => Navigator.pop(
+                                      context,
+                                      validarJogo(l, _marcadas),
+                                    )
+                                  : null,
+                              child: const Text('Pronto'),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

@@ -8,8 +8,10 @@ import 'package:flutter/material.dart';
 import '../core/loterias.dart';
 import 'tema.dart';
 
-/// Coluna rolável com largura máxima: no Windows, o conteúdo fica centrado
-/// em vez de esticar pela janela toda.
+/// Largura máxima do conteúdo, para o texto não esticar pela janela toda.
+const larguraConteudo = 820.0;
+
+/// Coluna rolável, centrada e com largura máxima.
 class Pagina extends StatelessWidget {
   final List<Widget> children;
   const Pagina({super.key, required this.children});
@@ -17,7 +19,7 @@ class Pagina extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final lado = max(16.0, (box.maxWidth - 680) / 2);
+      final lado = max(16.0, (box.maxWidth - larguraConteudo) / 2);
       return ListView(
         padding: EdgeInsets.fromLTRB(lado, 8, lado, 32),
         children: children,
@@ -300,7 +302,17 @@ class TelaExtra extends StatelessWidget {
     data: temaDe(corDa(loteria), Theme.of(context).brightness),
     child: Builder(
       builder: (context) => Scaffold(
-        appBar: AppBar(title: Text(titulo)),
+        // O título acompanha o conteúdo, em vez de ficar no canto da janela.
+        appBar: PreferredSize(
+          preferredSize: const Size.fromHeight(kToolbarHeight),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: larguraConteudo + 16),
+              child: AppBar(title: Text(titulo)),
+            ),
+          ),
+        ),
         body: SafeArea(child: Pagina(children: filhos(context))),
       ),
     ),

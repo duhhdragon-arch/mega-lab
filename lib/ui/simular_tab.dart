@@ -71,8 +71,10 @@ class _SimularTabState extends State<SimularTab> {
     try {
       final concursos = await _api.ultimos(
         _quantidade,
-        progresso: (f, t) =>
-            mounted ? setState(() => _progresso = 'Baixando $f de $t…') : null,
+        progresso: (texto) {
+          if (mounted) setState(() => _progresso = texto);
+        },
+        continuar: () => mounted,
       );
       if (mounted) setState(() => _res = simular(jogo, concursos));
     } catch (e) {

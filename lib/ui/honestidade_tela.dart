@@ -45,9 +45,10 @@ class _HonestidadeTelaState extends State<HonestidadeTela> {
     try {
       final cs = await _api.ultimos(
         _quantidade,
-        progresso: (f, t) {
-          if (mounted) setState(() => _progresso = 'Baixando $f de $t…');
+        progresso: (texto) {
+          if (mounted) setState(() => _progresso = texto);
         },
+        continuar: () => mounted,
       );
       if (!mounted) return;
       final r = Random.secure();
@@ -63,12 +64,12 @@ class _HonestidadeTelaState extends State<HonestidadeTela> {
           ]),
         };
       });
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(
-          () => _erro =
-              'Não consegui baixar os concursos. Confira a internet e tente '
-              'de novo.',
+          () => _erro = e is FalhaCaixa
+              ? e.mensagem
+              : 'A Caixa mandou um resultado que não consegui ler.',
         );
       }
     } finally {

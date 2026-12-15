@@ -15,11 +15,14 @@ import 'package:mega_lab/main.dart';
 import 'package:mega_lab/ui/bolao_tela.dart';
 import 'package:mega_lab/ui/golpes_tela.dart';
 import 'package:mega_lab/ui/honestidade_tela.dart';
+import 'package:mega_lab/ui/seguranca_tab.dart';
 import 'package:mega_lab/ui/tema.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Caixa de mentira: concursos 1 a 3000, sorteados com semente fixa.
-http.Client _caixa() => MockClient((req) async {
+http.Client _caixa() => MockClient(_responder);
+
+Future<http.Response> _responder(http.Request req) async {
   final n = int.tryParse(req.url.pathSegments.last) ?? 3000;
   return http.Response(
     jsonEncode({
@@ -33,7 +36,9 @@ http.Client _caixa() => MockClient((req) async {
     }),
     200,
   );
-});
+}
+
+Future<void> _semEspera(Duration _) async {}
 
 /// Celular pequeno (360×780), com ou sem letra grande.
 Future<void> _montar(WidgetTester t, Widget tela, double escala) async {
@@ -165,7 +170,11 @@ void main() {
     });
 
     testWidgets('honestidade: pega o viciado (texto ×$escala)', (t) async {
-      await _montar(t, HonestidadeTela(api: CaixaApi(_caixa())), escala);
+      await _montar(
+        t,
+        HonestidadeTela(api: CaixaApi(_caixa(), _semEspera)),
+        escala,
+      );
       await _tocar(t, find.text('Todos'));
       await _tocar(t, find.text('Testar os concursos'));
       expect(find.text('Não parece acaso'), findsNothing);
@@ -183,11 +192,81 @@ void main() {
       '[7,{"n":2999,"d":"","z":[1,2,3,4,5,99],"p":{}}]',
     ]) {
       SharedPreferences.setMockInitialValues({chaveCacheConcursos: raw});
-      final cs = await CaixaApi(_caixa()).ultimos(3);
+      final cs = await CaixaApi(_caixa(), _semEspera).ultimos(3);
       expect(cs.map((c) => c.numero), [2998, 2999, 3000]);
       expect(cs[1].dezenas, sortear(6, rng: Random(2999)));
     }
   });
+
+  group('limite de pedidos da Caixa (429)', () {
+    test('espera, continua e mantém o ritmo', () async {
+      var pedidos = 0, bloqueios = 0;
+      final esperas = <Duration>[];
+      final api = CaixaApi(
+        MockClient((r) async {
+          pedidos++;
+          if (pedidos >= 120 && bloqueios < 6) {
+            bloqueios++;
+            return http.Response('<html>', 429);
+          }
+          return _responder(r);
+        }),
+        (d) async => esperas.add(d),
+      );
+      final textos = <String>[];
+      final cs = await api.ultimos(200, progresso: textos.add);
+      expect(cs.length, 200);
+      expect(textos.any((t) => t.contains('pediu uma pausa')), isTrue);
+      expect(esperas.where((d) => d.inSeconds >= 15), hasLength(6));
+      // Depois da rajada inicial de 80, uma pausa por lote.
+      expect(esperas.where((d) => d.inSeconds < 15).length, 30);
+    });
+
+    test('bloqueio sem fim: desiste, explica e guarda o que baixou', () async {
+      var pedidos = 0;
+      Future<http.Response> limitado(http.Request r) async =>
+          ++pedidos > 41 ? http.Response('<html>', 429) : _responder(r);
+      await expectLater(
+        CaixaApi(MockClient(limitado), _semEspera).ultimos(100),
+        throwsA(
+          isA<FalhaCaixa>().having(
+            (e) => e.mensagem,
+            'mensagem',
+            contains('limitando'),
+          ),
+        ),
+      );
+      expect((await lerDadosLocais()).concursos, 41);
+    });
+
+    test('tela fechada interrompe o download', () async {
+      var n = 0;
+      await expectLater(
+        CaixaApi(_caixa(), _semEspera).ultimos(200, continuar: () => ++n < 3),
+        throwsA(isA<FalhaCaixa>()),
+      );
+      expect((await lerDadosLocais()).concursos, 9); // 1 + 2 lotes de 4
+    });
+  });
+
+  for (final escala in [1.0, 1.69]) {
+    testWidgets('espião: acerta o comum, erra o seguro (×$escala)', (t) async {
+      await _montar(t, const Scaffold(body: SegurancaTab()), escala);
+      await _tocar(t, find.text('1. Espionar 624 números'));
+      await _tocar(t, find.text('2. Fazer os sorteios'));
+      await t.scrollUntilVisible(find.text('O espião acertou tudo'), 150);
+      await t.drag(find.byType(ListView), const Offset(0, 3000));
+      await t.pumpAndSettle();
+      await _tocar(t, find.text('Seguro'));
+      await _tocar(t, find.text('1. Espionar 624 números'));
+      await _tocar(t, find.text('2. Fazer os sorteios'));
+      await t.scrollUntilVisible(
+        find.text('O espião não conseguiu prever'),
+        150,
+      );
+      expect(t.takeException(), isNull);
+    });
+  }
 
   test('tema: texto com contraste AA (4,5:1) em todas as cores', () {
     double contraste(Color a, Color b) {
@@ -232,6 +311,21 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.textContaining('Popularidade'), findsOneWidget);
+    // Menu e conteúdo colados, em qualquer largura.
+    for (final w in [840.0, 1200.0, 1920.0]) {
+      t.view.physicalSize = Size(w, 900);
+      await t.pumpAndSettle();
+      final menu = t.getRect(find.byType(NavigationRail));
+      final quadro = t.getRect(
+        find
+            .ancestor(
+              of: find.textContaining('Popularidade'),
+              matching: find.byType(Card),
+            )
+            .first,
+      );
+      expect(quadro.left - menu.right, inInclusiveRange(8, 24), reason: '$w');
+    }
     expect(t.takeException(), isNull);
   });
 }

@@ -9,6 +9,7 @@ import 'ui/chances_tab.dart';
 import 'ui/conferir_tab.dart';
 import 'ui/estado.dart';
 import 'ui/gerar_tab.dart';
+import 'ui/pecas.dart';
 import 'ui/seguranca_tab.dart';
 import 'ui/simular_tab.dart';
 import 'ui/tema.dart';
@@ -73,6 +74,7 @@ class _HomeState extends State<Home> {
   /// Muda ao apagar os dados: as abas são recriadas do zero.
   var _geracao = 0;
 
+  static const _larguraMenu = 232.0;
   static const _abas = [
     (Icons.fact_check_outlined, Icons.fact_check, 'Conferir'),
     (Icons.casino_outlined, Icons.casino, 'Gerar'),
@@ -146,76 +148,108 @@ class _HomeState extends State<Home> {
     );
   }
 
-  Widget _tela(BuildContext context) {
-    // Janela larga (Windows, tablet): o menu vai para o lado.
-    final larga = MediaQuery.sizeOf(context).width >= 840;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Mega Lab'),
-        actions: [
-          PopupMenuButton<String>(
-            tooltip: 'Mais opções',
-            onSelected: (v) async {
-              if (v == 'apagar') _apagarDados();
-              if (v == 'letra') {
-                letraGrande.value = !letraGrande.value;
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.setBool(chaveLetraGrande, letraGrande.value);
-              }
-            },
-            itemBuilder: (_) => [
-              CheckedPopupMenuItem(
-                value: 'letra',
-                checked: letraGrande.value,
-                child: const Text('Letra grande'),
-              ),
-              const PopupMenuDivider(),
-              const PopupMenuItem(
-                value: 'apagar',
-                child: ListTile(
-                  leading: Icon(Icons.delete_outline),
-                  title: Text('Apagar dados do app'),
-                  contentPadding: EdgeInsets.zero,
-                ),
-              ),
-            ],
-          ),
-        ],
+  Widget _menu() => PopupMenuButton<String>(
+    tooltip: 'Mais opções',
+    onSelected: (v) async {
+      if (v == 'apagar') _apagarDados();
+      if (v == 'letra') {
+        letraGrande.value = !letraGrande.value;
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool(chaveLetraGrande, letraGrande.value);
+      }
+    },
+    itemBuilder: (_) => [
+      CheckedPopupMenuItem(
+        value: 'letra',
+        checked: letraGrande.value,
+        child: const Text('Letra grande'),
       ),
-      // O Row existe nos dois formatos, para as abas não perderem o estado
-      // quando a janela muda de tamanho.
+      const PopupMenuDivider(),
+      const PopupMenuItem(
+        value: 'apagar',
+        child: ListTile(
+          leading: Icon(Icons.delete_outline),
+          title: Text('Apagar dados do app'),
+          contentPadding: EdgeInsets.zero,
+        ),
+      ),
+    ],
+  );
+
+  Widget _tela(BuildContext context) {
+    // Janela larga (Windows, tablet): menu ao lado, e os dois formam um bloco
+    // só no centro, para não sobrar um vão entre eles.
+    final larga = MediaQuery.sizeOf(context).width >= 840;
+    final tt = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: larga
+          ? null
+          : AppBar(title: const Text('Mega Lab'), actions: [_menu()]),
+      // A estrutura é a mesma nos dois formatos, para as abas não perderem o
+      // estado quando a janela muda de tamanho.
       body: SafeArea(
-        child: Row(
-          children: [
-            if (larga)
-              NavigationRail(
-                selectedIndex: _aba,
-                onDestinationSelected: (i) => setState(() => _aba = i),
-                labelType: NavigationRailLabelType.all,
-                destinations: [
-                  for (final (icone, cheio, nome) in _abas)
-                    NavigationRailDestination(
-                      icon: Icon(icone),
-                      selectedIcon: Icon(cheio),
-                      label: Text(nome),
-                    ),
-                ],
-              ),
-            Expanded(
-              key: const ValueKey('abas'),
-              child: IndexedStack(
-                key: ValueKey(_geracao),
-                index: _aba,
-                children: [
-                  const ConferirTab(),
-                  GerarTab(jogoAtual: jogoAtual),
-                  SimularTab(jogoAtual: jogoAtual),
-                  const ChancesTab(),
-                  const SegurancaTab(),
-                ],
-              ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: _larguraMenu + larguraConteudo + 32,
             ),
-          ],
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (larga)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 0, 16),
+                    child: Card(
+                      child: NavigationRail(
+                        extended: true,
+                        minExtendedWidth: _larguraMenu - 16,
+                        backgroundColor: Colors.transparent,
+                        selectedIndex: _aba,
+                        onDestinationSelected: (i) => setState(() => _aba = i),
+                        leading: SizedBox(
+                          width: _larguraMenu - 48,
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Mega Lab',
+                                  style: tt.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              _menu(),
+                            ],
+                          ),
+                        ),
+                        destinations: [
+                          for (final (icone, cheio, nome) in _abas)
+                            NavigationRailDestination(
+                              icon: Icon(icone),
+                              selectedIcon: Icon(cheio),
+                              label: Text(nome),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  key: const ValueKey('abas'),
+                  child: IndexedStack(
+                    key: ValueKey(_geracao),
+                    index: _aba,
+                    children: [
+                      const ConferirTab(),
+                      GerarTab(jogoAtual: jogoAtual),
+                      SimularTab(jogoAtual: jogoAtual),
+                      const ChancesTab(),
+                      const SegurancaTab(),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
       bottomNavigationBar: larga
