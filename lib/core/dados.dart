@@ -8,6 +8,7 @@ import 'historico.dart';
 const chaveHistorico = 'historico_v1';
 const chaveCacheConcursos = 'cache_concursos_v1';
 const chaveMeusJogos = 'meus_jogos_v1';
+const chaveBoloes = 'boloes_v1';
 const chaveLetraGrande = 'letra_grande_v1';
 
 /// Resumo do que está guardado, para mostrar antes de apagar.
@@ -15,8 +16,15 @@ class DadosLocais {
   final int jogos;
   final int concursos;
   final int conferir;
-  const DadosLocais(this.jogos, this.concursos, [this.conferir = 0]);
-  bool get vazio => jogos == 0 && concursos == 0 && conferir == 0;
+  final int boloes;
+  const DadosLocais(
+    this.jogos,
+    this.concursos, [
+    this.conferir = 0,
+    this.boloes = 0,
+  ]);
+  bool get vazio =>
+      jogos == 0 && concursos == 0 && conferir == 0 && boloes == 0;
 }
 
 int _tamanhoLista(String? raw) {
@@ -46,6 +54,7 @@ Future<DadosLocais> lerDadosLocais() async {
     totalHistorico(prefs.getString(chaveHistorico)),
     _tamanhoLista(prefs.getString(chaveCacheConcursos)),
     _jogosGuardados(prefs.getString(chaveMeusJogos)),
+    _tamanhoLista(prefs.getString(chaveBoloes)),
   );
 }
 
