@@ -76,6 +76,85 @@ void main() {
     });
   });
 
+  group('Mais números acima de 31', () {
+    test('mínimo é mais da metade', () {
+      expect(minimoAltas(5), 3);
+      expect(minimoAltas(6), 4);
+      expect(minimoAltas(7), 4);
+      expect(minimoAltas(15), 8);
+      expect(contarAltas([1, 31, 32, 60]), 2);
+    });
+    test('só onde há dezenas acima de 31', () {
+      expect(temDezenasAltas(megaSena), isTrue);
+      expect(temDezenasAltas(quina), isTrue);
+      expect(temDezenasAltas(lotofacil), isFalse);
+    });
+    test('jogo tem mais da metade acima de 31, válido e sem repetir', () {
+      final r = Random(7);
+      for (final l in [megaSena, quina]) {
+        for (var k = l.minMarcadas; k <= l.maxGerar; k++) {
+          for (var i = 0; i < 50; i++) {
+            for (final filtrar in [false, true]) {
+              final d = gerarJogo(
+                k,
+                loteria: l,
+                filtrar: filtrar,
+                maisAltas: true,
+                rng: r,
+              ).dezenas;
+              expect(d.length, k);
+              expect(d.toSet().length, k);
+              expect(d.every((n) => n >= 1 && n <= l.maior), isTrue);
+              expect(contarAltas(d), greaterThanOrEqualTo(minimoAltas(k)));
+            }
+          }
+        }
+      }
+    });
+    test('sem viés entre as dezenas acima de 31', () {
+      // Cada dezena de 32 a 60 deve sair com a mesma frequência
+      // (o mesmo vale para as de 1 a 31, entre si).
+      final r = Random(3);
+      final cont = List.filled(61, 0);
+      const n = 30000;
+      for (var i = 0; i < n; i++) {
+        for (final d in sortearMaisAltas(6, rng: r)) {
+          cont[d]++;
+        }
+      }
+      double media(Iterable<int> xs) =>
+          xs.map((d) => cont[d]).reduce((a, b) => a + b) / xs.length;
+      final altas = [for (var d = 32; d <= 60; d++) d];
+      final baixas = [for (var d = 1; d <= 31; d++) d];
+      final mA = media(altas), mB = media(baixas);
+      for (final d in altas) {
+        expect(cont[d], closeTo(mA, mA * 0.08));
+      }
+      for (final d in baixas) {
+        expect(cont[d], closeTo(mB, mB * 0.12));
+      }
+      expect(mA, greaterThan(mB)); // puxa mesmo para cima de 31
+    });
+    test('Lotofácil ignora a opção', () {
+      final d = gerarJogo(15, loteria: lotofacil, maisAltas: true).dezenas;
+      expect(d.every((n) => n <= 25), isTrue);
+    });
+    test('popularidade cai com mais dezenas acima de 31', () {
+      final r = Random(5);
+      double mediaPop(bool altas) {
+        var s = 0;
+        for (var i = 0; i < 2000; i++) {
+          s += gerarJogo(6, filtrar: false, maisAltas: altas, rng: r)
+              .analise
+              .popularidade;
+        }
+        return s / 2000;
+      }
+
+      expect(mediaPop(true), lessThan(mediaPop(false)));
+    });
+  });
+
   group('Quina e Lotofácil', () {
     test('sorteio dentro da faixa de cada loteria', () {
       for (final l in loterias) {
@@ -280,6 +359,18 @@ void main() {
     await tester.tap(find.text('Gerar jogo da Mega-Sena'));
     await tester.pump();
     expect(find.textContaining('Popularidade'), findsOneWidget);
+
+    // Mais números acima de 31: liga e o jogo diz quantas passaram de 31.
+    expect(find.textContaining('a chance de ganhar não'), findsOneWidget);
+    await tester.ensureVisible(find.text('Mais números acima de 31'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mais números acima de 31'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Gerar jogo da Mega-Sena'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gerar jogo da Mega-Sena'));
+    await tester.pump();
+    expect(find.textContaining('dezenas acima de 31'), findsOneWidget);
 
     // Lotofácil: 15 dezenas, guarda para conferir.
     await tester.tap(find.text('Lotofácil'));

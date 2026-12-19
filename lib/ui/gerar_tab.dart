@@ -27,6 +27,7 @@ class _GerarTabState extends State<GerarTab> {
   Loteria _l = megaSena;
   var _k = megaSena.minMarcadas;
   var _filtrar = true;
+  var _maisAltas = false;
   JogoGerado? _jogo;
   Map<String, List<List<int>>> _historico = {};
   final _guardados = <String>{}; // jogos já guardados nesta sessão
@@ -53,7 +54,12 @@ class _GerarTabState extends State<GerarTab> {
   }
 
   Future<void> _gerar() async {
-    final j = gerarJogo(_k, loteria: _l, filtrar: _filtrar);
+    final j = gerarJogo(
+      _k,
+      loteria: _l,
+      filtrar: _filtrar,
+      maisAltas: _maisAltas,
+    );
     setState(() {
       _jogo = j;
       _historico = comNovoJogo(_historico, _l, j.dezenas);
@@ -127,6 +133,13 @@ class _GerarTabState extends State<GerarTab> {
                     : 'Padrões: ${j.analise.padroes.map((p) => p.descricao).join('; ')}',
                 textAlign: TextAlign.center,
               ),
+              if (_maisAltas && temDezenasAltas(j.loteria))
+                Text(
+                  '${contarAltas(j.dezenas)} de ${j.dezenas.length} dezenas '
+                  'acima de 31.',
+                  textAlign: TextAlign.center,
+                  style: tt.bodySmall,
+                ),
               if (_filtrar && j.tentativas > 1)
                 Text(
                   '${j.tentativas - 1} jogo(s) descartado(s) pelo filtro.',
@@ -188,6 +201,19 @@ class _GerarTabState extends State<GerarTab> {
               value: _filtrar,
               onChanged: (v) => setState(() => _filtrar = v),
             ),
+            // Lotofácil vai de 1 a 25: não há dezenas acima de 31.
+            if (temDezenasAltas(_l))
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Mais números acima de 31'),
+                subtitle: Text(
+                  'Muita gente joga datas, que vão até 31. Com mais da metade '
+                  'das dezenas entre 32 e ${_l.maior}, a chance de ganhar não '
+                  'muda, só a chance de dividir o prêmio com muita gente.',
+                ),
+                value: _maisAltas,
+                onChanged: (v) => setState(() => _maisAltas = v),
+              ),
             const SizedBox(height: 12),
             FilledButton.icon(
               onPressed: _gerar,

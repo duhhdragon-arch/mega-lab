@@ -11,7 +11,7 @@ App Flutter que gera jogos da Mega-Sena com **aleatoriedade criptográfica**, ev
 | Aba | O que faz |
 |---|---|
 | **Conferir** | Confere seus jogos da **Mega-Sena, Quina e Lotofácil** no resultado oficial (API da Caixa): volante com números grandes, setas para andar entre concursos (teimosinha), prêmio aproximado por faixa (inclusive apostas com mais dezenas), leitura do resultado em voz e leitura do comprovante pela câmera (ML Kit, no próprio celular; a foto é apagada logo depois). Opção "Letra grande" no menu. Quadro "Cuidado com golpes". |
-| **Gerar** | Sorteia de 6 a 15 dezenas com `Random.secure()` + Fisher-Yates sem viés. O filtro opcional descarta jogos com padrões populares e mostra um índice de popularidade de 0 a 100. Guarda os últimos 20 jogos. Abre o **Bolão**: jogos espalhados, divisão de cotas e um código SHA-256 que prova que a lista não mudou depois do sorteio. |
+| **Gerar** | Sorteia de 6 a 15 dezenas com `Random.secure()` + Fisher-Yates sem viés. O filtro opcional descarta jogos com padrões populares e mostra um índice de popularidade de 0 a 100. Opção **Mais números acima de 31** (Mega e Quina): mais da metade das dezenas entre 32 e o maior número, porque muita gente joga datas. Guarda os últimos 20 jogos. Abre o **Bolão**: jogos espalhados, divisão de cotas e um código SHA-256 que prova que a lista não mudou depois do sorteio. |
 | **Simular** | Baixa os resultados oficiais da API da Caixa (cache local incremental, lotes paralelos, retry) e mostra quanto você teria gastado e ganhado nos últimos 100, 200, 1.000 ou todos os concursos. Trata apostas de 7+ dezenas (sena com 7 = 1 sena + 6 quinas). |
 | **Chances** | Tabela exata de 6 a 20 dezenas (preço, sena, quina e quadra "1 em X") e horizonte de 1 a 60 anos jogando. |
 | **Segurança** | Treino **Golpe ou verdade?**, teste qui-quadrado **O sorteio é honesto?** (Caixa × gerador seguro × gerador viciado) e demonstração de ataque: clona um gerador Mersenne Twister (o `random` do Python) a partir de 624 saídas e prevê os próximos jogos. É o motivo de o app usar `Random.secure()` ([CWE-338](https://cwe.mitre.org/data/definitions/338.html)). |
@@ -20,6 +20,7 @@ App Flutter que gera jogos da Mega-Sena com **aleatoriedade criptográfica**, ev
 
 - Toda combinação tem a mesma chance: **1 em 50.063.860**. Números "quentes" ou "atrasados" não existem, porque cada sorteio é independente.
 - Evitar padrões (datas, sequências, linhas do volante…) **não aumenta a chance de ganhar**. Só reduz a chance de dividir o prêmio se você ganhar.
+- O mesmo vale para puxar dezenas acima de 31: as datas de aniversário vão só até 31, então essas dezenas aparecem em menos apostas. A chance continua 1 em 50.063.860; se ganhar, você tende a dividir com menos gente.
 - Marcar mais dezenas aumenta a chance na mesma proporção do preço: a chance por real gasto é constante.
 
 ## Bolão: como a prova funciona
