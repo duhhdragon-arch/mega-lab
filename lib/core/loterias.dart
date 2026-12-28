@@ -1,11 +1,10 @@
 /// Regras das loterias que o app confere e cliente da API de resultados.
 library;
 
-import 'dart:convert';
-
 import 'package:http/http.dart' as http;
 
 import 'odds.dart' show comb;
+import 'rede.dart';
 
 class Loteria {
   final String id; // caminho na API da Caixa
@@ -296,14 +295,9 @@ class LoteriasApi {
     final url = '$_base/${l.id}/${concurso ?? ''}';
     for (var t = 0; t < 3; t++) {
       try {
-        final r = await _http
-            .get(Uri.parse(url), headers: {'Accept': 'application/json'})
-            .timeout(const Duration(seconds: 15));
-        if (r.statusCode == 200) {
-          final res = Resultado.fromCaixa(
-            l,
-            jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>,
-          );
+        final (_, json) = await pedirJson(_http, url);
+        if (json != null) {
+          final res = Resultado.fromCaixa(l, json);
           _cache['${l.id}/${concurso ?? ''}'] = res;
           if (concurso == null) _ultimo[l.id] = res.numero;
           return res;

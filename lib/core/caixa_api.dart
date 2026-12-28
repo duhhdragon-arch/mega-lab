@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'dados.dart';
+import 'rede.dart';
 
 /// Resultado de um concurso.
 class Concurso {
@@ -90,13 +91,9 @@ class CaixaApi {
     while (true) {
       int? status;
       try {
-        final r = await _http
-            .get(Uri.parse(url), headers: {'Accept': 'application/json'})
-            .timeout(const Duration(seconds: 15));
-        status = r.statusCode;
-        if (status == 200) {
-          return jsonDecode(utf8.decode(r.bodyBytes)) as Map<String, dynamic>;
-        }
+        final (s, json) = await pedirJson(_http, url);
+        status = s;
+        if (json != null) return json;
       } catch (_) {
         // sem internet, demorou demais ou resposta estranha
       }

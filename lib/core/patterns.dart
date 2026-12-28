@@ -2,7 +2,10 @@
 /// chance de sair, mas, se sair, o prêmio tende a ser dividido com mais gente.
 library;
 
+import 'dart:math';
+
 import 'loterias.dart';
+import 'popularidade.dart';
 
 enum Padrao {
   datas('Só dezenas de 1 a 31 (datas)', 30),
@@ -25,8 +28,12 @@ class Analise {
   final Set<Padrao> padroes;
 
   /// 0 = jogo "esquisito" (pouca gente joga), 100 = jogo muito popular.
+  /// Na Mega é medida com dados da Caixa; nas outras, estimada pelos padrões.
   final int popularidade;
-  const Analise(this.padroes, this.popularidade);
+
+  /// Vezes que o jogo é apostado em relação à média (só na Mega).
+  final double? vezes;
+  const Analise(this.padroes, this.popularidade, [this.vezes]);
   bool get limpo => padroes.isEmpty;
 }
 
@@ -91,6 +98,16 @@ Analise analisar(
   if (ultimoResultado != null &&
       d.where(ultimoResultado.contains).length >= loteria.sorteadas - 2) {
     p.add(Padrao.repeteUltimo);
+  }
+
+  if (loteria.id == megaSena.id) {
+    // A medida vê dezena por dezena, não o desenho no volante: 10 20 30 40 50
+    // 60 só tem dezena "esquecida" e mesmo assim muita gente joga. Por isso
+    // jogo com padrão começa em 60.
+    final vezes = vezesAMedia(d);
+    final fila = posicaoNaFila(vezes);
+    final desenho = p.fold<int>(60, (s, x) => s + x.peso);
+    return Analise(p, p.isEmpty ? fila : min(100, max(fila, desenho)), vezes);
   }
 
   // Índice: pesos dos padrões + quanto o jogo "parece data" (dezenas ≤ 31).

@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../core/leitor_bilhete.dart';
 import '../core/loterias.dart';
 import 'bolas.dart';
+import 'pecas.dart';
 import 'volante.dart';
 
 /// O leitor de texto (ML Kit) só existe no Android e no iPhone.
@@ -68,7 +69,7 @@ Future<BilheteConfirmado?> lerBilheteComCamera(
 
   final lido = lerBilhete(texto, padrao: padrao);
   if (!context.mounted) return null;
-  return Navigator.of(context).push<BilheteConfirmado>(
+  return navegador(context).push<BilheteConfirmado>(
     MaterialPageRoute(builder: (_) => _Confirmar(lido, padrao)),
   );
 }

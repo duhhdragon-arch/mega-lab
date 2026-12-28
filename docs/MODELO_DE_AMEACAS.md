@@ -1,6 +1,6 @@
 # Modelo de ameaças do Mega Lab
 
-Revisado em 15/12/2026. Método: diagrama de fluxo de dados + STRIDE, com as quatro perguntas do [Threat Modeling Manifesto](https://www.threatmodelingmanifesto.org/): o que estamos fazendo, o que pode dar errado, o que vamos fazer a respeito e se fizemos um bom trabalho.
+Revisado em 28/12/2026. Método: diagrama de fluxo de dados + STRIDE, com as quatro perguntas do [Threat Modeling Manifesto](https://www.threatmodelingmanifesto.org/): o que estamos fazendo, o que pode dar errado, o que vamos fazer a respeito e se fizemos um bom trabalho.
 
 ## 1. O que é o sistema
 
@@ -64,7 +64,7 @@ Risco = o que sobra depois da defesa.
 | 10 | Information disclosure | Foto do comprovante fica no aparelho ou sai dele | Leitura no próprio celular (ML Kit) e foto apagada em seguida | Baixo |
 | 11 | Information disclosure | Jogos, nomes e segredos vão para o backup do Android | Nenhuma: `allowBackup` está no padrão (ligado) | **Baixo, em aberto** |
 | 12 | Denial of service (negação) | API fora do ar ou lenta | Tempo limite, novas tentativas, cache e mensagem clara | Baixo |
-| 13 | Denial of service | Resposta gigante esgota a memória | Limite de 512 KB no Kotlin; **no Dart não há limite** | **Baixo, em aberto** |
+| 13 | Denial of service | Resposta gigante esgota a memória | Limite de 512 KB no Kotlin e no Dart, lendo aos pedaços | Baixo |
 | 14 | Elevation of privilege (privilégio) | Outro app usa o aviso para abrir algo em nome do Mega Lab | `PendingIntent` imutável; só a tela principal é exportada | Baixo |
 | 15 | Elevation of privilege | Chave de assinatura vaza | Fora do repositório; sem a chave, o release sai sem assinatura, nunca com a de debug | Baixo em chance, alto em impacto |
 
@@ -81,7 +81,6 @@ Risco = o que sobra depois da defesa.
 | Ação | Cobre | Observação |
 |---|---|---|
 | Decidir sobre `android:allowBackup` | 11 | Desligar protege os segredos, mas quem trocar de celular perde os jogos. Meio-termo: regras que excluem só os bolões |
-| Limitar o tamanho da resposta no Dart | 13 | Igual ao que o Kotlin já faz |
 | Publicar o hash SHA-256 do APK em cada versão | 2 | Permite conferir o arquivo baixado |
 | Guardar uma cópia de segurança da chave de assinatura | 15 | Perder a chave impede atualizar o app já instalado |
 

@@ -294,16 +294,27 @@ List<List<int>> gerarJogosBolao(
   int quantidade,
   int k, {
   bool filtrar = true,
+  List<int> fixos = const [],
   Random? rng,
 }) {
   final r = rng ?? Random.secure();
   final limite = l.menorFaixa - 1;
+  final teto = filtrar
+      ? tetoDeMultidao(k, loteria: l, fixos: fixos, rng: r)
+      : null;
   final jogos = <List<int>>[];
   while (jogos.length < quantidade) {
     List<int>? melhor;
     var menos = 1 << 30;
     for (var t = 0; t < 300 && menos > limite; t++) {
-      final j = gerarJogo(k, loteria: l, filtrar: filtrar, rng: r).dezenas;
+      final j = gerarJogo(
+        k,
+        loteria: l,
+        filtrar: filtrar,
+        fixos: fixos,
+        teto: teto,
+        rng: r,
+      ).dezenas;
       final rep = maiorRepeticao(j, jogos);
       if (rep < menos) {
         menos = rep;
