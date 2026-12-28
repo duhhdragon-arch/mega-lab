@@ -14,9 +14,10 @@ Color corDa(Loteria l) => switch (l.id) {
 /// do Material deixa tudo meio acinzentado) e ainda calcula as outras cores
 /// com contraste suficiente para leitura, no claro e no escuro.
 ///
-/// A hierarquia vem de camadas: fundo levemente tingido e quadros por cima,
-/// sem bordas nem sombras pesadas.
-ThemeData temaDe(Color cor, Brightness b) {
+/// A hierarquia vem de camadas: fundo levemente tingido e quadros por cima.
+/// Com [mesa] (janela de programa), tudo fica mais compacto e os quadros
+/// ganham um contorno fino, como painéis; no celular, botões grandes.
+ThemeData temaDe(Color cor, Brightness b, {bool mesa = false}) {
   final claro = b == Brightness.light;
   // Dourado para acerto e prêmio. A cor que o Material calcula para o verde
   // da Mega é um vermelho, e jogo premiado ficava com cara de erro.
@@ -37,20 +38,25 @@ ThemeData temaDe(Color cor, Brightness b) {
       );
   final fundo = claro ? cs.surfaceContainerLow : cs.surface;
   final quadro = claro ? cs.surfaceContainerLowest : cs.surfaceContainer;
-  final botao = RoundedRectangleBorder(borderRadius: BorderRadius.circular(18));
+  final botao = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(mesa ? 8 : 16),
+  );
+  final alturaBotao = mesa ? 42.0 : 52.0;
   final borda = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(16),
+    borderRadius: BorderRadius.circular(mesa ? 8 : 16),
     borderSide: BorderSide(color: cs.outlineVariant),
   );
   final base = ThemeData(colorScheme: cs, useMaterial3: true);
   final tt = base.textTheme;
   final textoBotao = tt.labelLarge?.copyWith(
-    fontSize: 16,
+    fontSize: mesa ? 14 : 16,
     fontWeight: FontWeight.w600,
   );
   return base.copyWith(
     scaffoldBackgroundColor: fundo,
+    visualDensity: mesa ? VisualDensity.compact : base.visualDensity,
     textTheme: tt.copyWith(
+      headlineSmall: tt.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
       titleLarge: tt.titleLarge?.copyWith(fontWeight: FontWeight.w700),
       titleMedium: tt.titleMedium?.copyWith(fontWeight: FontWeight.w700),
       bodyMedium: tt.bodyMedium?.copyWith(height: 1.4),
@@ -60,7 +66,12 @@ ThemeData temaDe(Color cor, Brightness b) {
       color: quadro,
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(mesa ? 12 : 20),
+        side: mesa
+            ? BorderSide(color: cs.outlineVariant.withValues(alpha: 0.6))
+            : BorderSide.none,
+      ),
     ),
     appBarTheme: AppBarTheme(
       backgroundColor: fundo,
@@ -86,21 +97,16 @@ ThemeData temaDe(Color cor, Brightness b) {
         ),
       ),
     ),
-    navigationRailTheme: NavigationRailThemeData(
-      backgroundColor: fundo,
-      indicatorColor: cs.primaryContainer,
-      selectedIconTheme: IconThemeData(color: cs.onPrimaryContainer),
-    ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size(64, 52),
+        minimumSize: Size(64, alturaBotao),
         shape: botao,
         textStyle: textoBotao,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(64, 52),
+        minimumSize: Size(64, alturaBotao),
         shape: botao,
         textStyle: textoBotao,
         side: BorderSide(color: cs.outlineVariant),
@@ -108,7 +114,7 @@ ThemeData temaDe(Color cor, Brightness b) {
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: ButtonStyle(
-        minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
+        minimumSize: WidgetStatePropertyAll(Size(0, mesa ? 38 : 48)),
         side: WidgetStatePropertyAll(BorderSide(color: cs.outlineVariant)),
         shape: WidgetStatePropertyAll(botao),
         backgroundColor: WidgetStateProperty.resolveWith(

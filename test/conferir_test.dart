@@ -142,7 +142,7 @@ void main() {
     test('próximo sorteio na leitura em voz', () {
       final p = Resultado.fromCaixa(megaSena, _json(megaSena, 3094)).proximo!;
       expect(
-        fraseProximo(p),
+        fraseProximo(megaSena, p),
         'Próximo sorteio: domingo, 6 de dezembro. '
         'Prêmio estimado: 130 milhões de reais. '
         'Acumulado: 117,7 milhões de reais.',

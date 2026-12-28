@@ -52,20 +52,20 @@ class _BolaoTelaState extends State<BolaoTela> {
   }
 
   @override
-  Widget build(BuildContext context) => TelaExtra(
-    titulo: 'Bolão',
-    filhos: (context) => [
-      const Quadro(
-        titulo: 'Bolão com lista travada',
-        icone: Icons.lock_outline,
-        children: [
-          Text(
-            'O app sorteia os jogos, divide as cotas e gera um código da '
-            'lista. Mande o código no grupo antes do sorteio: depois, qualquer '
-            'pessoa confere que nenhum jogo ou nome foi trocado.',
-          ),
-        ],
-      ),
+  Widget build(BuildContext context) {
+    final lista = _boloes?.lista ?? const <Bolao>[];
+    const explica = Quadro(
+      titulo: 'Bolão com lista travada',
+      icone: Icons.lock_outline,
+      children: [
+        Text(
+          'O app sorteia os jogos, divide as cotas e gera um código da '
+          'lista. Mande o código no grupo antes do sorteio: depois, qualquer '
+          'pessoa confere que nenhum jogo ou nome foi trocado.',
+        ),
+      ],
+    );
+    final botoes = [
       FilledButton.icon(
         onPressed: _boloes == null ? null : _novo,
         icon: const Icon(Icons.group_add),
@@ -78,7 +78,9 @@ class _BolaoTelaState extends State<BolaoTela> {
         label: const Text('Conferir um que recebi'),
       ),
       const SizedBox(height: 24),
-      for (final b in _boloes?.lista ?? const <Bolao>[])
+    ];
+    final guardados = [
+      for (final b in lista)
         Atalho(
           icone: Icons.groups,
           titulo: '${b.loteria.nome} · ${b.concurso}',
@@ -87,8 +89,24 @@ class _BolaoTelaState extends State<BolaoTela> {
               '${_centavos(b.custoCentavos)}',
           onTap: () => _ver(b),
         ),
-    ],
-  );
+    ];
+    return TelaExtra(
+      titulo: 'Bolão',
+      descricao: 'Jogos em grupo, com prova de que a lista não mudou',
+      lado: (_) => [...botoes, explica],
+      principal: (_) => guardados.isNotEmpty
+          ? guardados
+          : const [
+              Vazio(
+                icone: Icons.groups_outlined,
+                titulo: 'Nenhum bolão ainda',
+                texto:
+                    'Crie um ao lado: os jogos saem espalhados e sem multidão.',
+              ),
+            ],
+      filhos: (_) => [explica, ...botoes, ...guardados],
+    );
+  }
 }
 
 class _NovoBolao extends StatefulWidget {
@@ -211,127 +229,128 @@ class _NovoBolaoState extends State<_NovoBolao> {
   Widget build(BuildContext context) {
     final cotas = _pessoas.fold(0, (s, p) => s + p.cotas);
     final custo = (_l.preco(_k) * 100).round() * _n;
+    final jogos = Quadro(
+      titulo: 'Jogos',
+      icone: Icons.casino_outlined,
+      children: [
+        TextField(
+          controller: _concurso,
+          keyboardType: TextInputType.number,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(6),
+          ],
+          decoration: const InputDecoration(labelText: 'Número do concurso'),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            const Expanded(child: Text('Quantidade de jogos')),
+            Contador(
+              nome: 'jogos',
+              valor: _n,
+              maximo: maxJogosBolao,
+              onMudar: (v) => setState(() => _n = v),
+            ),
+          ],
+        ),
+        Row(
+          children: [
+            const Expanded(child: Text('Dezenas em cada jogo')),
+            Contador(
+              nome: 'dezenas',
+              valor: _k,
+              minimo: _l.minMarcadas,
+              maximo: _l.maxGerar,
+              onMudar: (v) => setState(() => _k = v),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Os jogos saem espalhados, repetindo poucas dezenas entre si. '
+          'A chance do prêmio principal não muda: só evita que todos '
+          'ganhem ou percam juntos.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    );
+    final pessoas = Quadro(
+      titulo: 'Participantes',
+      icone: Icons.groups_outlined,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _nome,
+                focusNode: _focoNome,
+                textCapitalization: TextCapitalization.words,
+                onSubmitted: (_) => _adicionar(),
+                decoration: InputDecoration(
+                  labelText: 'Nome ou apelido',
+                  errorText: _erroNome,
+                  errorMaxLines: 2,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filled(
+              tooltip: 'Adicionar pessoa',
+              iconSize: 28,
+              padding: const EdgeInsets.all(14),
+              onPressed: _adicionar,
+              icon: const Icon(Icons.add),
+            ),
+          ],
+        ),
+        for (var i = 0; i < _pessoas.length; i++)
+          Row(
+            children: [
+              Expanded(child: Text(_pessoas[i].nome)),
+              Contador(
+                nome: 'cotas de ${_pessoas[i].nome}',
+                valor: _pessoas[i].cotas,
+                maximo: maxCotasPorPessoa,
+                onMudar: (v) => setState(
+                  () => _pessoas[i] = Participante(_pessoas[i].nome, v),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Tirar ${_pessoas[i].nome}',
+                onPressed: () => setState(() => _pessoas.removeAt(i)),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+      ],
+    );
+    final fechar = [
+      Quadro(
+        children: [
+          LinhaValor('Total da aposta', _centavos(custo), forte: true),
+          LinhaValor('Cotas', '$cotas'),
+          if (cotas > 0)
+            LinhaValor(
+              'Valor de cada cota',
+              _centavos((custo + cotas - 1) ~/ cotas),
+            ),
+        ],
+      ),
+      FilledButton.icon(
+        onPressed: _pessoas.isEmpty ? null : _fechar,
+        icon: const Icon(Icons.lock_outline),
+        label: const Text('Sortear jogos e fechar'),
+      ),
+    ];
+    final loteria = [EscolhaLoteria(_l, _trocar), const SizedBox(height: 16)];
     return TelaExtra(
       titulo: 'Novo bolão',
       loteria: _l,
-      filhos: (context) => [
-        EscolhaLoteria(_l, _trocar),
-        Quadro(
-          titulo: 'Jogos',
-          icone: Icons.casino_outlined,
-          children: [
-            TextField(
-              controller: _concurso,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(6),
-              ],
-              decoration: const InputDecoration(
-                labelText: 'Número do concurso',
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                const Expanded(child: Text('Quantidade de jogos')),
-                Contador(
-                  nome: 'jogos',
-                  valor: _n,
-                  maximo: maxJogosBolao,
-                  onMudar: (v) => setState(() => _n = v),
-                ),
-              ],
-            ),
-            Row(
-              children: [
-                const Expanded(child: Text('Dezenas em cada jogo')),
-                Contador(
-                  nome: 'dezenas',
-                  valor: _k,
-                  minimo: _l.minMarcadas,
-                  maximo: _l.maxGerar,
-                  onMudar: (v) => setState(() => _k = v),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Os jogos saem espalhados, repetindo poucas dezenas entre si. '
-              'A chance do prêmio principal não muda: só evita que todos '
-              'ganhem ou percam juntos.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
-        Quadro(
-          titulo: 'Participantes',
-          icone: Icons.groups_outlined,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _nome,
-                    focusNode: _focoNome,
-                    textCapitalization: TextCapitalization.words,
-                    onSubmitted: (_) => _adicionar(),
-                    decoration: InputDecoration(
-                      labelText: 'Nome ou apelido',
-                      errorText: _erroNome,
-                      errorMaxLines: 2,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  tooltip: 'Adicionar pessoa',
-                  iconSize: 28,
-                  padding: const EdgeInsets.all(14),
-                  onPressed: _adicionar,
-                  icon: const Icon(Icons.add),
-                ),
-              ],
-            ),
-            for (var i = 0; i < _pessoas.length; i++)
-              Row(
-                children: [
-                  Expanded(child: Text(_pessoas[i].nome)),
-                  Contador(
-                    nome: 'cotas de ${_pessoas[i].nome}',
-                    valor: _pessoas[i].cotas,
-                    maximo: maxCotasPorPessoa,
-                    onMudar: (v) => setState(
-                      () => _pessoas[i] = Participante(_pessoas[i].nome, v),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Tirar ${_pessoas[i].nome}',
-                    onPressed: () => setState(() => _pessoas.removeAt(i)),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
-          ],
-        ),
-        Quadro(
-          children: [
-            LinhaValor('Total da aposta', _centavos(custo), forte: true),
-            LinhaValor('Cotas', '$cotas'),
-            if (cotas > 0)
-              LinhaValor(
-                'Valor de cada cota',
-                _centavos((custo + cotas - 1) ~/ cotas),
-              ),
-          ],
-        ),
-        FilledButton.icon(
-          onPressed: _pessoas.isEmpty ? null : _fechar,
-          icon: const Icon(Icons.lock_outline),
-          label: const Text('Sortear jogos e fechar'),
-        ),
-      ],
+      lado: (_) => [...loteria, jogos, ...fechar],
+      principal: (_) => [pessoas],
+      filhos: (_) => [...loteria, jogos, pessoas, ...fechar],
     );
   }
 }

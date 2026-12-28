@@ -53,135 +53,132 @@ class _SegurancaTabState extends State<SegurancaTab> {
   @override
   Widget build(BuildContext context) {
     final tt = Theme.of(context).textTheme;
-    return Pagina(
+    final treinos = [
+      Atalho(
+        icone: Icons.phishing,
+        titulo: 'Golpe ou verdade?',
+        texto: 'Oito situações para treinar o olho contra golpes.',
+        onTap: () => abrir<void>(context, const GolpesTela()),
+      ),
+      Atalho(
+        icone: Icons.bar_chart,
+        titulo: 'O sorteio é honesto?',
+        texto: 'Teste estatístico nos concursos da Mega-Sena.',
+        onTap: () => abrir<void>(context, const HonestidadeTela()),
+      ),
+    ];
+    final espiao = Quadro(
+      titulo: 'Dá para adivinhar o próximo sorteio?',
+      icone: Icons.visibility_outlined,
       children: [
-        Atalho(
-          icone: Icons.phishing,
-          titulo: 'Golpe ou verdade?',
-          texto: 'Oito situações para treinar o olho contra golpes.',
-          onTap: () => abrir<void>(context, const GolpesTela()),
+        const Text(
+          'Imagine uma loteria pela internet, em que um programa sorteia '
+          'os números. Você é o espião: não conhece a senha do programa, '
+          'só observa os números que ele já soltou. Será que consegue '
+          'prever os próximos sorteios?',
         ),
-        Atalho(
-          icone: Icons.bar_chart,
-          titulo: 'O sorteio é honesto?',
-          texto: 'Teste estatístico nos concursos da Mega-Sena.',
-          onTap: () => abrir<void>(context, const HonestidadeTela()),
+        const SizedBox(height: 16),
+        Text('O programa usa um gerador:', style: tt.titleSmall),
+        const SizedBox(height: 8),
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(value: false, label: Text('Comum')),
+            ButtonSegment(value: true, label: Text('Seguro')),
+          ],
+          selected: {_seguro},
+          showSelectedIcon: false,
+          onSelectionChanged: (s) => _trocar(s.first),
         ),
-        Quadro(
-          titulo: 'Dá para adivinhar o próximo sorteio?',
-          icone: Icons.visibility_outlined,
-          children: [
-            const Text(
-              'Imagine uma loteria pela internet, em que um programa sorteia '
-              'os números. Você é o espião: não conhece a senha do programa, '
-              'só observa os números que ele já soltou. Será que consegue '
-              'prever os próximos sorteios?',
-            ),
+        const SizedBox(height: 16),
+        if (_previstos == null)
+          FilledButton.icon(
+            onPressed: _espionar,
+            icon: const Icon(Icons.visibility_outlined),
+            label: const Text('1. Espionar 624 números'),
+          )
+        else if (_reais == null)
+          FilledButton.icon(
+            onPressed: _fazerSorteios,
+            icon: const Icon(Icons.casino_outlined),
+            label: const Text('2. Fazer os sorteios'),
+          )
+        else
+          OutlinedButton.icon(
+            onPressed: () => _trocar(_seguro),
+            icon: const Icon(Icons.replay),
+            label: const Text('Recomeçar'),
+          ),
+        if (_previstos != null) ...[
+          const SizedBox(height: 20),
+          Text(
+            _reais == null
+                ? 'Palpite do espião para os 3 próximos sorteios, que '
+                      'ainda não aconteceram:'
+                : 'Palpite do espião e o que saiu de verdade (acertos em '
+                      'dourado):',
+          ),
+          for (var i = 0; i < 3; i++) ...[
             const SizedBox(height: 16),
-            Text('O programa usa um gerador:', style: tt.titleSmall),
-            const SizedBox(height: 8),
-            SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('Comum')),
-                ButtonSegment(value: true, label: Text('Seguro')),
-              ],
-              selected: {_seguro},
-              showSelectedIcon: false,
-              onSelectionChanged: (s) => _trocar(s.first),
+            Text(
+              'Sorteio ${i + 1} · palpite',
+              style: tt.labelLarge,
+              textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 16),
-            if (_previstos == null)
-              FilledButton.icon(
-                onPressed: _espionar,
-                icon: const Icon(Icons.visibility_outlined),
-                label: const Text('1. Espionar 624 números'),
-              )
-            else if (_reais == null)
-              FilledButton.icon(
-                onPressed: _fazerSorteios,
-                icon: const Icon(Icons.casino_outlined),
-                label: const Text('2. Fazer os sorteios'),
-              )
-            else
-              OutlinedButton.icon(
-                onPressed: () => _trocar(_seguro),
-                icon: const Icon(Icons.replay),
-                label: const Text('Recomeçar'),
-              ),
-            if (_previstos != null) ...[
-              const SizedBox(height: 20),
-              Text(
-                _reais == null
-                    ? 'Palpite do espião para os 3 próximos sorteios, que '
-                          'ainda não aconteceram:'
-                    : 'Palpite do espião e o que saiu de verdade (acertos em '
-                          'dourado):',
-              ),
-              for (var i = 0; i < 3; i++) ...[
-                const SizedBox(height: 16),
-                Text(
-                  'Sorteio ${i + 1} · palpite',
-                  style: tt.labelLarge,
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 6),
-                Bolas(_previstos![i], tamanho: 34),
-                if (_reais != null) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    'Saiu',
-                    style: tt.labelLarge,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 6),
-                  Bolas(
-                    _reais![i],
-                    destaque: _previstos![i].toSet(),
-                    tamanho: 34,
-                  ),
-                ],
-              ],
-            ],
+            const SizedBox(height: 6),
+            Bolas(_previstos![i], tamanho: 34),
             if (_reais != null) ...[
-              const SizedBox(height: 20),
-              Resposta(
-                boa: !_acertouTudo,
-                titulo: _acertouTudo
-                    ? 'O espião acertou tudo'
-                    : 'O espião não conseguiu prever',
-                texto: _acertouTudo
-                    ? 'O gerador comum (Mersenne Twister, o "random" do '
-                          'Python) é uma conta. Com 624 resultados dá para '
-                          'desfazer a conta e calcular todos os próximos. '
-                          'Agora troque para "Seguro" e tente de novo.'
-                    : 'O mesmo truque falhou: o que já saiu não ajuda a '
-                          'calcular o que vem. Um ou outro número igual é '
-                          'sorte. É este gerador que o Mega Lab usa para os '
-                          'seus jogos.',
-              ),
+              const SizedBox(height: 10),
+              Text('Saiu', style: tt.labelLarge, textAlign: TextAlign.center),
+              const SizedBox(height: 6),
+              Bolas(_reais![i], destaque: _previstos![i].toSet(), tamanho: 34),
             ],
-            Text(
-              'A Mega-Sena de verdade sorteia bolas num globo, então este '
-              'ataque não serve para ela. Serve para senhas, códigos por SMS e '
-              'sites feitos com o gerador errado.',
-              style: tt.bodySmall,
-            ),
           ],
-        ),
-        const Quadro(
-          titulo: 'Para aprender mais',
-          icone: Icons.school_outlined,
-          children: [
-            Text(
-              '• CWE-338: uso de gerador pseudoaleatório fraco\n'
-              '• "Mersenne Twister state recovery" / untempering\n'
-              '• Python: módulo secrets × random  ·  Dart: Random.secure()\n'
-              '• Bolão: "commitment scheme" (commit-reveal) e SHA-256\n'
-              '• OWASP Threat Modeling Cheat Sheet',
-            ),
-          ],
+        ],
+        if (_reais != null) ...[
+          const SizedBox(height: 20),
+          Resposta(
+            boa: !_acertouTudo,
+            titulo: _acertouTudo
+                ? 'O espião acertou tudo'
+                : 'O espião não conseguiu prever',
+            texto: _acertouTudo
+                ? 'O gerador comum (Mersenne Twister, o "random" do '
+                      'Python) é uma conta. Com 624 resultados dá para '
+                      'desfazer a conta e calcular todos os próximos. '
+                      'Agora troque para "Seguro" e tente de novo.'
+                : 'O mesmo truque falhou: o que já saiu não ajuda a '
+                      'calcular o que vem. Um ou outro número igual é '
+                      'sorte. É este gerador que o Mega Lab usa para os '
+                      'seus jogos.',
+          ),
+        ],
+        Text(
+          'A Mega-Sena de verdade sorteia bolas num globo, então este '
+          'ataque não serve para ela. Serve para senhas, códigos por SMS e '
+          'sites feitos com o gerador errado.',
+          style: tt.bodySmall,
         ),
       ],
+    );
+    const aprender = Quadro(
+      titulo: 'Para aprender mais',
+      icone: Icons.school_outlined,
+      children: [
+        Text(
+          '• CWE-338: uso de gerador pseudoaleatório fraco\n'
+          '• "Mersenne Twister state recovery" / untempering\n'
+          '• Python: módulo secrets × random  ·  Dart: Random.secure()\n'
+          '• Bolão: "commitment scheme" (commit-reveal) e SHA-256\n'
+          '• OWASP Threat Modeling Cheat Sheet',
+        ),
+      ],
+    );
+    return Pagina(
+      titulo: 'Segurança',
+      descricao: 'Por que o Mega Lab não usa um gerador qualquer',
+      principal: [espiao],
+      lado: [...treinos, aprender],
+      children: [...treinos, espiao, aprender],
     );
   }
 

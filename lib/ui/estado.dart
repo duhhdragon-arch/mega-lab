@@ -11,6 +11,17 @@ final ValueNotifier<Loteria> loteriaNaTela = ValueNotifier(megaSena);
 /// Loteria escolhida na aba Gerar.
 final ValueNotifier<Loteria> loteriaNoGerar = ValueNotifier(megaSena);
 
+/// Próximo concurso da Mega, lido pela aba Conferir ao abrir. A aba Gerar usa
+/// para saber se é a Virada, sem pedir de novo à Caixa.
+final ValueNotifier<Proximo?> proximoDaMega = ValueNotifier(null);
+
+/// A Caixa respondeu na última busca? (null = ainda não perguntou)
+final ValueNotifier<bool?> caixaRespondeu = ValueNotifier(null);
+
+/// Aumentam quando a pessoa usa o atalho de teclado: Ctrl+G e F5.
+final ValueNotifier<int> pedidoGerar = ValueNotifier(0);
+final ValueNotifier<int> pedidoAtualizar = ValueNotifier(0);
+
 /// Aumenta quando outra aba guarda um jogo para conferir: a aba Conferir
 /// relê a lista do aparelho.
 final ValueNotifier<int> meusJogosMudaram = ValueNotifier(0);

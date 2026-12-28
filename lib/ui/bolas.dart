@@ -6,20 +6,22 @@ class Bolas extends StatelessWidget {
   final List<int> dezenas;
   final Set<int> destaque;
   final double tamanho;
+  final WrapAlignment alinhamento;
   const Bolas(
     this.dezenas, {
     super.key,
     this.destaque = const {},
     this.tamanho = 44,
+    this.alinhamento = WrapAlignment.center,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      alignment: WrapAlignment.center,
+      spacing: tamanho < 40 ? 6 : 8,
+      runSpacing: tamanho < 40 ? 6 : 8,
+      alignment: alinhamento,
       children: [
         for (final n in dezenas)
           _bola(

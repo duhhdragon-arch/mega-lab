@@ -8,24 +8,210 @@ import 'package:flutter/material.dart';
 import '../core/loterias.dart';
 import 'tema.dart';
 
-/// Largura máxima do conteúdo, para o texto não esticar pela janela toda.
+/// Largura máxima de uma coluna só, para o texto não esticar pela janela toda.
 const larguraConteudo = 820.0;
 
-/// Coluna rolável, centrada e com largura máxima.
+/// Janela de programa (Windows, tablet) ou tela de celular? A altura entra na
+/// conta porque celular deitado é largo, mas não cabe menu e barra de status.
+bool ehMesa(BuildContext context) {
+  final s = MediaQuery.sizeOf(context);
+  return s.width >= 840 && s.height >= 480;
+}
+
+/// Conteúdo de uma tela. No celular, uma coluna rolável com [children]. Na
+/// janela larga, cabeçalho com [titulo] e, se houver [lado] e [principal],
+/// dois painéis que rolam separados.
 class Pagina extends StatelessWidget {
   final List<Widget> children;
-  const Pagina({super.key, required this.children});
+  final String? titulo, descricao;
+
+  /// Escolha que vale para a tela toda: vai no cabeçalho ou no topo da coluna.
+  final Widget? seletor;
+  final List<Widget>? lado, principal;
+  final bool ladoEsquerdo;
+
+  /// Mostra a seta de voltar no cabeçalho (telas abertas por cima).
+  final bool voltar;
+  const Pagina({
+    super.key,
+    this.children = const [],
+    this.titulo,
+    this.descricao,
+    this.seletor,
+    this.lado,
+    this.principal,
+    this.ladoEsquerdo = false,
+    this.voltar = false,
+  });
+
+  static const _larguraLado = 348.0;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final lado = max(16.0, (box.maxWidth - larguraConteudo) / 2);
-      return ListView(
-        padding: EdgeInsets.fromLTRB(lado, 8, lado, 32),
-        children: children,
+      final mesa = ehMesa(context);
+      final margem = mesa ? 24.0 : 16.0;
+      if (!mesa || titulo == null) {
+        final sobra = max(margem, (box.maxWidth - larguraConteudo) / 2);
+        return ListView(
+          padding: EdgeInsets.fromLTRB(sobra, 8, sobra, 32),
+          children: [
+            if (seletor != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: seletor,
+              ),
+            ...children,
+          ],
+        );
+      }
+      Widget coluna(List<Widget> filhos, double esq, double dir) => ListView(
+        primary: false,
+        padding: EdgeInsets.fromLTRB(esq, 4, dir, 24),
+        children: filhos,
+      );
+      final duas = lado != null && principal != null && box.maxWidth >= 820;
+      return Column(
+        children: [
+          _Cabecalho(titulo!, descricao, seletor, voltar),
+          Expanded(
+            child: !duas
+                ? coluna(
+                    children,
+                    margem,
+                    max(margem, box.maxWidth - margem - larguraConteudo),
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (ladoEsquerdo)
+                        SizedBox(
+                          width: _larguraLado + margem,
+                          child: coluna(lado!, margem, 0),
+                        ),
+                      Expanded(
+                        child: coluna(
+                          principal!,
+                          ladoEsquerdo ? 16 : margem,
+                          ladoEsquerdo ? margem : 16,
+                        ),
+                      ),
+                      if (!ladoEsquerdo)
+                        SizedBox(
+                          width: _larguraLado + margem,
+                          child: coluna(lado!, 0, margem),
+                        ),
+                    ],
+                  ),
+          ),
+        ],
       );
     },
   );
+}
+
+/// Faixa do topo na janela larga: nome da tela e a escolha da loteria.
+class _Cabecalho extends StatelessWidget {
+  final String titulo;
+  final String? descricao;
+  final Widget? seletor;
+  final bool voltar;
+  const _Cabecalho(this.titulo, this.descricao, this.seletor, this.voltar);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
+      child: Row(
+        children: [
+          if (voltar) ...[const BackButton(), const SizedBox(width: 8)],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(titulo, style: t.textTheme.headlineSmall),
+                if (descricao != null)
+                  Text(
+                    descricao!,
+                    style: t.textTheme.bodyMedium?.copyWith(
+                      color: t.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (seletor != null) ...[
+            const SizedBox(width: 24),
+            SizedBox(width: 340, child: seletor),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Barra fina de 0 a 100 (popularidade de um jogo).
+class Medidor extends StatelessWidget {
+  final int valor;
+  const Medidor(this.valor, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return ExcludeSemantics(
+      // O número já está escrito ao lado.
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(3),
+        child: Container(
+          height: 6,
+          color: cs.surfaceContainerHighest,
+          alignment: Alignment.centerLeft,
+          child: FractionallySizedBox(
+            widthFactor: valor.clamp(2, 100) / 100,
+            child: Container(color: cs.primary),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Painel vazio: diz o que vai aparecer ali e como começar.
+class Vazio extends StatelessWidget {
+  final IconData icone;
+  final String titulo, texto;
+  const Vazio({
+    super.key,
+    required this.icone,
+    required this.titulo,
+    required this.texto,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    final fraca = t.colorScheme.onSurfaceVariant;
+    return Quadro(
+      children: [
+        const SizedBox(height: 40),
+        Icon(icone, size: 44, color: fraca.withValues(alpha: 0.6)),
+        const SizedBox(height: 12),
+        Text(
+          titulo,
+          style: t.textTheme.titleMedium,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          texto,
+          style: t.textTheme.bodyMedium?.copyWith(color: fraca),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 40),
+      ],
+    );
+  }
 }
 
 /// Quadro com título e ícone: um assunto por quadro.
@@ -193,7 +379,7 @@ class Resposta extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
           color: boa ? cs.primaryContainer : cs.errorContainer,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(ehMesa(context) ? 12 : 20),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,16 +418,14 @@ class EscolhaLoteria extends StatelessWidget {
   const EscolhaLoteria(this.valor, this.onMudar, {super.key});
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 16),
-    child: SegmentedButton<Loteria>(
-      segments: [
-        for (final l in loterias) ButtonSegment(value: l, label: Text(l.nome)),
-      ],
-      selected: {valor},
-      showSelectedIcon: false,
-      onSelectionChanged: (s) => onMudar(s.first),
-    ),
+  Widget build(BuildContext context) => SegmentedButton<Loteria>(
+    expandedInsets: EdgeInsets.zero,
+    segments: [
+      for (final l in loterias) ButtonSegment(value: l, label: Text(l.nome)),
+    ],
+    selected: {valor},
+    showSelectedIcon: false,
+    onSelectionChanged: (s) => onMudar(s.first),
   );
 }
 
@@ -290,34 +474,54 @@ class TelaExtra extends StatelessWidget {
   final String titulo;
   final Loteria loteria;
   final List<Widget> Function(BuildContext) filhos;
+
+  /// Na janela larga, divide a tela em dois painéis (ver [Pagina]). Sem
+  /// eles, fica a coluna de [filhos].
+  final List<Widget> Function(BuildContext)? principal, lado;
+  final String? descricao;
   const TelaExtra({
     super.key,
     required this.titulo,
+    this.descricao,
+    this.principal,
+    this.lado,
     this.loteria = megaSena,
     required this.filhos,
   });
 
   @override
   Widget build(BuildContext context) => AnimatedTheme(
-    data: temaDe(corDa(loteria), Theme.of(context).brightness),
+    data: temaDe(
+      corDa(loteria),
+      Theme.of(context).brightness,
+      mesa: ehMesa(context),
+    ),
     child: Builder(
-      builder: (context) => Scaffold(
-        // O título acompanha o conteúdo, em vez de ficar no canto da janela.
-        appBar: PreferredSize(
-          preferredSize: const Size.fromHeight(kToolbarHeight),
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: larguraConteudo + 16),
-              child: AppBar(title: Text(titulo)),
+      builder: (context) => ehMesa(context)
+          ? Scaffold(
+              body: SafeArea(
+                child: Pagina(
+                  titulo: titulo,
+                  descricao: descricao,
+                  voltar: Navigator.canPop(context),
+                  principal: principal?.call(context),
+                  lado: lado?.call(context),
+                  children: filhos(context),
+                ),
+              ),
+            )
+          : Scaffold(
+              appBar: AppBar(title: Text(titulo)),
+              body: SafeArea(child: Pagina(children: filhos(context))),
             ),
-          ),
-        ),
-        body: SafeArea(child: Pagina(children: filhos(context))),
-      ),
     ),
   );
 }
 
+/// Navegador certo para abrir uma tela: na janela larga, o de dentro (o menu
+/// e a barra de status continuam à vista); no celular, o da tela inteira.
+NavigatorState navegador(BuildContext context) =>
+    Navigator.of(context, rootNavigator: !ehMesa(context));
+
 Future<T?> abrir<T>(BuildContext context, Widget tela) =>
-    Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => tela));
+    navegador(context).push<T>(MaterialPageRoute(builder: (_) => tela));

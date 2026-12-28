@@ -15,6 +15,7 @@ import 'package:mega_lab/main.dart';
 import 'package:mega_lab/ui/bolao_tela.dart';
 import 'package:mega_lab/ui/golpes_tela.dart';
 import 'package:mega_lab/ui/honestidade_tela.dart';
+import 'package:mega_lab/ui/moldura.dart';
 import 'package:mega_lab/ui/seguranca_tab.dart';
 import 'package:mega_lab/ui/tema.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -309,22 +310,21 @@ void main() {
     expect(find.byType(NavigationBar), findsOneWidget);
     t.view.physicalSize = const Size(1200, 900);
     await t.pumpAndSettle();
-    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
     expect(find.textContaining('Popularidade'), findsOneWidget);
-    // Menu e conteúdo colados, em qualquer largura.
+    // Os painéis ocupam a janela toda, do menu até a borda, em qualquer
+    // largura.
     for (final w in [840.0, 1200.0, 1920.0]) {
       t.view.physicalSize = Size(w, 900);
       await t.pumpAndSettle();
-      final menu = t.getRect(find.byType(NavigationRail));
-      final quadro = t.getRect(
-        find
-            .ancestor(
-              of: find.textContaining('Popularidade'),
-              matching: find.byType(Card),
-            )
-            .first,
+      Rect quadro(Finder dentro) => t.getRect(
+        find.ancestor(of: dentro, matching: find.byType(Card)).first,
       );
-      expect(quadro.left - menu.right, inInclusiveRange(8, 24), reason: '$w');
+      final menu = t.getRect(find.byType(MenuLateral));
+      final opcoes = quadro(find.text('Quantidade de jogos'));
+      final jogo = quadro(find.textContaining('Popularidade'));
+      expect(opcoes.left - menu.right, 24, reason: '$w');
+      expect(w - jogo.right, inInclusiveRange(16, 24), reason: '$w');
     }
     expect(t.takeException(), isNull);
   });

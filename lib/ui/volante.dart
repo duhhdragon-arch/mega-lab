@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/loterias.dart';
 import 'formato.dart';
+import 'pecas.dart';
 
 /// Volante na tela: a pessoa toca nas dezenas (ou digita) e confirma.
 /// Devolve o jogo validado, ou null se cancelar.
@@ -9,17 +10,46 @@ Future<List<int>?> abrirVolante(
   BuildContext context,
   Loteria l, {
   List<int>? inicial,
-}) => Navigator.of(context).push<List<int>>(
-  MaterialPageRoute(
-    fullscreenDialog: true,
-    builder: (_) => _Volante(l, inicial ?? const []),
+}) => _abrir(
+  context,
+  _Volante(
+    l,
+    inicial ?? const [],
+    titulo: 'Marcar jogo · ${l.nome}',
+    minimo: l.minMarcadas,
+    maximo: l.maxMarcadas,
   ),
 );
+
+/// O mesmo volante, para escolher até [maximo] números da sorte (pode ser
+/// nenhum). Devolve null se cancelar.
+Future<List<int>?> escolherNumeros(
+  BuildContext context,
+  Loteria l, {
+  required String titulo,
+  required int maximo,
+  List<int> inicial = const [],
+}) => _abrir(
+  context,
+  _Volante(l, inicial, titulo: titulo, minimo: 0, maximo: maximo),
+);
+
+Future<List<int>?> _abrir(BuildContext context, _Volante v) => navegador(
+  context,
+).push<List<int>>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => v));
 
 class _Volante extends StatefulWidget {
   final Loteria l;
   final List<int> inicial;
-  const _Volante(this.l, this.inicial);
+  final String titulo;
+  final int minimo, maximo;
+  const _Volante(
+    this.l,
+    this.inicial, {
+    required this.titulo,
+    required this.minimo,
+    required this.maximo,
+  });
   @override
   State<_Volante> createState() => _VolanteState();
 }
@@ -36,7 +66,7 @@ class _VolanteState extends State<_Volante> {
 
   void _tocar(int n) {
     setState(() {
-      if (!_marcadas.remove(n) && _marcadas.length < widget.l.maxMarcadas) {
+      if (!_marcadas.remove(n) && _marcadas.length < widget.maximo) {
         _marcadas.add(n);
       }
     });
@@ -48,7 +78,7 @@ class _VolanteState extends State<_Volante> {
         .allMatches(s)
         .map((m) => int.parse(m.group(0)!))
         .where((n) => n >= 1 && n <= widget.l.maior)
-        .take(widget.l.maxMarcadas);
+        .take(widget.maximo);
     setState(
       () => _marcadas
         ..clear()
@@ -61,10 +91,11 @@ class _VolanteState extends State<_Volante> {
     final l = widget.l;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final valido = validarJogo(l, _marcadas) != null;
+    // _tocar e _digitado só deixam entrar dezena válida e sem repetir.
+    final valido = _marcadas.length >= widget.minimo;
     final colunas = l.maior == 25 ? 5 : 10;
     return Scaffold(
-      appBar: AppBar(title: Text('Marcar jogo · ${l.nome}')),
+      appBar: AppBar(title: Text(widget.titulo)),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -142,7 +173,7 @@ class _VolanteState extends State<_Volante> {
                     children: [
                       Text(
                         'Marcadas: ${_marcadas.length}  '
-                        '(de ${l.minMarcadas} a ${l.maxMarcadas})',
+                        '(de ${widget.minimo} a ${widget.maximo})',
                         style: tt.titleMedium,
                       ),
                       const SizedBox(height: 8),
@@ -169,7 +200,7 @@ class _VolanteState extends State<_Volante> {
                               onPressed: valido
                                   ? () => Navigator.pop(
                                       context,
-                                      validarJogo(l, _marcadas),
+                                      _marcadas.toList()..sort(),
                                     )
                                   : null,
                               child: const Text('Pronto'),

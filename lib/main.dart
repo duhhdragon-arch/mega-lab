@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
-
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/dados.dart';
 import 'core/loterias.dart';
+import 'ui/abertura_estudio.dart';
+import 'ui/bolao_tela.dart';
 import 'ui/chances_tab.dart';
 import 'ui/conferir_tab.dart';
 import 'ui/estado.dart';
 import 'ui/gerar_tab.dart';
+import 'ui/moldura.dart';
+import 'ui/multidao_tela.dart';
 import 'ui/pecas.dart';
 import 'ui/seguranca_tab.dart';
 import 'ui/simular_tab.dart';
@@ -57,7 +61,12 @@ class MegaLabApp extends StatelessWidget {
           );
         },
       ),
-      home: const Home(),
+      // Quem desliga as animações no sistema entra direto no app.
+      home: Builder(
+        builder: (context) => MediaQuery.disableAnimationsOf(context)
+            ? const Home()
+            : AberturaEstudio(proxima: (_) => const Home()),
+      ),
     );
   }
 }
@@ -69,19 +78,56 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
-  var _aba = 0;
+  /// Tela à mostra (índice de [_itens]). É um ValueNotifier porque o conteúdo
+  /// vive dentro de outro Navigator, que não refaz com o setState daqui.
+  final _aba = ValueNotifier(0);
 
   /// Muda ao apagar os dados: as abas são recriadas do zero.
-  var _geracao = 0;
+  final _geracao = ValueNotifier(0);
+  final _nav = GlobalKey<NavigatorState>();
 
-  static const _larguraMenu = 232.0;
-  static const _abas = [
-    (Icons.fact_check_outlined, Icons.fact_check, 'Conferir'),
-    (Icons.casino_outlined, Icons.casino, 'Gerar'),
-    (Icons.history, Icons.history, 'Simular'),
-    (Icons.percent, Icons.percent, 'Chances'),
-    (Icons.shield_outlined, Icons.shield, 'Segurança'),
+  static const _itens = [
+    ItemMenu(Icons.fact_check_outlined, Icons.fact_check, 'Conferir', 'Jogar'),
+    ItemMenu(Icons.casino_outlined, Icons.casino, 'Gerar'),
+    ItemMenu(Icons.history, Icons.history, 'Simular', 'Estatística'),
+    ItemMenu(Icons.percent, Icons.percent, 'Chances'),
+    ItemMenu(Icons.shield_outlined, Icons.shield, 'Segurança', 'Laboratório'),
+    // Só no menu da janela larga; no celular, abrem pela aba Gerar.
+    ItemMenu(Icons.groups_outlined, Icons.groups, 'Bolão'),
+    ItemMenu(Icons.grid_on_outlined, Icons.grid_on, 'O que o povo joga'),
   ];
+  static const _abasCelular = 5;
+  static const _ordemMenu = [0, 1, 5, 2, 3, 6, 4];
+
+  @override
+  void dispose() {
+    _aba.dispose();
+    _geracao.dispose();
+    super.dispose();
+  }
+
+  void _ir(int i) {
+    _nav.currentState?.popUntil((r) => r.isFirst);
+    _aba.value = i;
+  }
+
+  /// Ctrl+1 a Ctrl+7 trocam de tela, Ctrl+G gera, F5 atualiza.
+  late final _atalhos = <ShortcutActivator, VoidCallback>{
+    for (final (pos, i) in _ordemMenu.indexed)
+      SingleActivator(
+        LogicalKeyboardKey(LogicalKeyboardKey.digit1.keyId + pos),
+        control: true,
+      ): () =>
+          _ir(i),
+    const SingleActivator(LogicalKeyboardKey.keyG, control: true): () {
+      _ir(1);
+      pedidoGerar.value++;
+    },
+    const SingleActivator(LogicalKeyboardKey.f5): () {
+      _ir(0);
+      pedidoAtualizar.value++;
+    },
+  };
 
   Future<void> _apagarDados() async {
     final d = await lerDadosLocais();
@@ -121,35 +167,42 @@ class _HomeState extends State<Home> {
     letraGrande.value = false;
     reiniciarEstado(); // as abas voltam para a Mega
     if (!mounted) return;
-    setState(() => _geracao++);
+    _geracao.value++;
     ScaffoldMessenger.of(context)
         .showSnackBar(const SnackBar(content: Text('Dados apagados')));
   }
 
   @override
   Widget build(BuildContext context) {
-    // Nas abas Conferir e Gerar, o app pega a cor da loteria escolhida
-    // nelas; as outras abas são só da Mega-Sena. AnimatedTheme faz a troca
-    // de cor suave.
+    // Nas telas Conferir e Gerar, o programa pega a cor da loteria escolhida
+    // nelas; as outras são só da Mega-Sena. AnimatedTheme faz a troca de cor
+    // suave.
     final brilho = Theme.of(context).brightness;
     return ListenableBuilder(
-      listenable: Listenable.merge([loteriaNaTela, loteriaNoGerar]),
+      listenable: Listenable.merge([_aba, loteriaNaTela, loteriaNoGerar]),
       builder: (context, _) {
-        final l = switch (_aba) {
+        final l = switch (_aba.value) {
           0 => loteriaNaTela.value,
           1 => loteriaNoGerar.value,
           _ => megaSena,
         };
         return AnimatedTheme(
-          data: temaDe(corDa(l), brilho),
-          child: _tela(context),
+          data: temaDe(corDa(l), brilho, mesa: ehMesa(context)),
+          child: CallbackShortcuts(
+            bindings: _atalhos,
+            child: Focus(
+              autofocus: true,
+              child: Builder(builder: (context) => _tela(context, corDa(l))),
+            ),
+          ),
         );
       },
     );
   }
 
-  Widget _menu() => PopupMenuButton<String>(
+  Widget _menu([Color? cor]) => PopupMenuButton<String>(
     tooltip: 'Mais opções',
+    icon: Icon(Icons.more_vert, color: cor),
     onSelected: (v) async {
       if (v == 'apagar') _apagarDados();
       if (v == 'letra') {
@@ -176,93 +229,79 @@ class _HomeState extends State<Home> {
     ],
   );
 
-  Widget _tela(BuildContext context) {
-    // Janela larga (Windows, tablet): menu ao lado, e os dois formam um bloco
-    // só no centro, para não sobrar um vão entre eles.
-    final larga = MediaQuery.sizeOf(context).width >= 840;
-    final tt = Theme.of(context).textTheme;
-    return Scaffold(
-      appBar: larga
-          ? null
-          : AppBar(title: const Text('Mega Lab'), actions: [_menu()]),
-      // A estrutura é a mesma nos dois formatos, para as abas não perderem o
-      // estado quando a janela muda de tamanho.
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: _larguraMenu + larguraConteudo + 32,
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (larga)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 0, 16),
-                    child: Card(
-                      child: NavigationRail(
-                        extended: true,
-                        minExtendedWidth: _larguraMenu - 16,
-                        backgroundColor: Colors.transparent,
-                        selectedIndex: _aba,
-                        onDestinationSelected: (i) => setState(() => _aba = i),
-                        leading: SizedBox(
-                          width: _larguraMenu - 48,
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  'Mega Lab',
-                                  style: tt.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                              _menu(),
-                            ],
-                          ),
-                        ),
-                        destinations: [
-                          for (final (icone, cheio, nome) in _abas)
-                            NavigationRailDestination(
-                              icon: Icon(icone),
-                              selectedIcon: Icon(cheio),
-                              label: Text(nome),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                Expanded(
-                  key: const ValueKey('abas'),
-                  child: IndexedStack(
-                    key: ValueKey(_geracao),
-                    index: _aba,
-                    children: [
-                      const ConferirTab(),
-                      GerarTab(jogoAtual: jogoAtual),
-                      SimularTab(jogoAtual: jogoAtual),
-                      const ChancesTab(),
-                      const SegurancaTab(),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+  /// As telas, dentro de um Navigator próprio: na janela larga, o que abre por
+  /// cima (um bolão, o volante) fica aqui, com o menu e a barra à vista.
+  Widget _conteudo() => NavigatorPopHandler(
+    onPopWithResult: (_) => _nav.currentState?.maybePop(),
+    child: Navigator(
+      key: _nav,
+      onGenerateRoute: (_) => MaterialPageRoute<void>(
+        builder: (_) => ListenableBuilder(
+          listenable: Listenable.merge([_aba, _geracao]),
+          builder: (_, _) => IndexedStack(
+            key: ValueKey(_geracao.value),
+            index: _aba.value,
+            children: [
+              const ConferirTab(),
+              GerarTab(jogoAtual: jogoAtual),
+              SimularTab(jogoAtual: jogoAtual),
+              const ChancesTab(),
+              const SegurancaTab(),
+              // Refeita a cada visita: o bolão também pode ser aberto pela
+              // aba Gerar, e duas cópias da lista se atropelariam ao salvar.
+              if (_aba.value == 5) const BolaoTela() else const SizedBox(),
+              if (_aba.value == 6) const MultidaoTela() else const SizedBox(),
+            ],
           ),
         ),
       ),
-      bottomNavigationBar: larga
+    ),
+  );
+
+  Widget _tela(BuildContext context, Color cor) {
+    final mesa = ehMesa(context);
+    // A estrutura é a mesma nos dois formatos, para as abas não perderem o
+    // estado quando a janela muda de tamanho.
+    return Scaffold(
+      appBar: mesa
+          ? null
+          : AppBar(title: const Text('Mega Lab'), actions: [_menu()]),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (mesa)
+                    MenuLateral(
+                      itens: _itens,
+                      ordem: _ordemMenu,
+                      atual: _aba.value,
+                      onIr: _ir,
+                      opcoes: _menu(Colors.white70),
+                      cor: cor,
+                    ),
+                  Expanded(key: const ValueKey('abas'), child: _conteudo()),
+                ],
+              ),
+            ),
+            if (mesa) const BarraStatus(),
+          ],
+        ),
+      ),
+      bottomNavigationBar: mesa
           ? null
           : NavigationBar(
-              selectedIndex: _aba,
-              onDestinationSelected: (i) => setState(() => _aba = i),
+              // Bolão e o mapa ficam dentro de Gerar no celular.
+              selectedIndex: _aba.value < _abasCelular ? _aba.value : 1,
+              onDestinationSelected: _ir,
               destinations: [
-                for (final (icone, cheio, nome) in _abas)
+                for (final it in _itens.take(_abasCelular))
                   NavigationDestination(
-                    icon: Icon(icone),
-                    selectedIcon: Icon(cheio),
-                    label: nome,
+                    icon: Icon(it.icone),
+                    selectedIcon: Icon(it.cheio),
+                    label: it.nome,
                   ),
               ],
             ),
